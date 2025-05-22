@@ -1,25 +1,9 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterView } from 'vue-router'
 </script>
 
 <template>
-  <header>
-    <nav class="navbar">
-      <div class="logo">
-        <router-link to="/">Right Now Finance</router-link>
-      </div>
-      <div class="nav-links">
-        <router-link to="/" class="nav-link">홈</router-link>
-        <router-link to="/deposit" class="nav-link">정기예금</router-link>
-        <router-link to="/saving" class="nav-link">적금</router-link>
-        <router-link to="/about" class="nav-link">소개</router-link>
-      </div>
-    </nav>
-  </header>
-
-  <main>
-    <router-view />
-  </main>
+  <RouterView />
 </template>
 
 <style>
