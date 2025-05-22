@@ -17,6 +17,16 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
+
+
+
+from django.contrib import admin
+from django.urls import path, include
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # API 경로
+    path('api/accounts/', include('accounts.urls')),
+    # 기존 URL 패턴들...
 ]
+
