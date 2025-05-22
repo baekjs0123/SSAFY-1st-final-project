@@ -1,12 +1,31 @@
 <script setup>
 import { RouterView } from 'vue-router'
+import NavBar from './components/NavBar.vue'
 </script>
 
 <template>
-  <RouterView />
+  <div class="app-container">
+    <NavBar />
+    <main>
+      <RouterView />
+    </main>
+  </div>
 </template>
 
 <style>
+:root {
+  --hue1: 240;
+  --hue2: 200;
+  --primary: #6366f1;
+  --primary-dark: #4f46e5;
+  --secondary: #06b6d4;
+  --accent: #a855f7;
+  --dark-bg: #111827;
+  --darker-bg: #030712;
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -16,46 +35,45 @@ import { RouterView } from 'vue-router'
 body {
   font-family: 'Noto Sans KR', Arial, sans-serif;
   line-height: 1.6;
-  color: #333;
-  background-color: #f8f8f8;
+  color: var(--text-primary);
+  background-color: var(--darker-bg);
+  background-image: radial-gradient(
+    circle at 50% 50%, 
+    rgba(99, 102, 241, 0.08), 
+    rgba(17, 24, 39, 0.95)
+  );
+  background-size: 100% 100%;
+  background-position: center;
+  background-attachment: fixed;
 }
 
-.navbar {
+.app-container {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 15px 30px;
-  background-color: #2c3e50;
-  color: white;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  flex-direction: column;
+  min-height: 100vh;
+  position: relative;
 }
 
-.logo a {
-  color: white;
-  font-size: 1.5rem;
-  font-weight: bold;
-  text-decoration: none;
-}
-
-.nav-links {
-  display: flex;
-  gap: 20px;
-}
-
-.nav-link {
-  color: white;
-  text-decoration: none;
-  font-weight: 500;
-  padding: 5px 10px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
-}
-
-.nav-link:hover, .router-link-active {
-  background-color: rgba(255, 255, 255, 0.2);
+.app-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  background: linear-gradient(
+    to bottom,
+    rgba(99, 102, 241, 0.05), 
+    transparent
+  );
+  pointer-events: none;
 }
 
 main {
+  flex: 1;
   padding: 20px;
+  margin-top: 70px; /* 네비게이션 바 높이만큼 여백 추가 */
 }
+
+/* 기존 navbar 스타일 제거 (NavBar.vue에서 관리) */
 </style>

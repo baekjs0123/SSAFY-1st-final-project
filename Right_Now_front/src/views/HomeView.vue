@@ -1,17 +1,7 @@
 <template>
   <div class="main-page">
     <div class="container">
-      <!-- 상단 네비게이션 -->
-      <nav class="navbar">
-        <div class="logo">
-          Right Now Finance
-        </div>
-        <ul class="menu">
-          <li><router-link to="/deposit" class="menu-item">정기예금</router-link></li>
-          <li><router-link to="/saving" class="menu-item">적금</router-link></li>
-        </ul>
-        <button class="start-btn">시작하기</button>
-      </nav>
+
 
       <!-- 메인 홍보 영역 -->
       <section class="main-hero">
@@ -102,100 +92,63 @@ export default {
       isLoading,
       message,
       isSuccess,
+      titleText,
+      showHeroText,
+      isKeywordLoading,
+      financialKeywords,
     };
   }
 }
 </script>
 
 <style scoped>
-.home {
-  text-align: center;
-  padding: 30px;
-}
-
-.admin-actions {
-  margin: 20px 0;
-  padding: 20px;
-  background-color: #f8f9fa;
-  border-radius: 8px;
-  max-width: 600px;
-  margin: 20px auto;
-}
-
-.action-buttons {
-  display: flex;
-  justify-content: center;
-  gap: 15px;
-}
-
-.action-buttons button {
-  background-color: #4CAF50;
-  color: white;
-  border: none;
-  padding: 10px 15px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: background-color 0.3s;
-}
-
-.action-buttons button:hover {
-  background-color: #45a049;
-}
-
-.action-buttons button:disabled {
-  background-color: #cccccc;
-  cursor: not-allowed;
-}
-
-.message {
-  margin-top: 15px;
-  padding: 10px;
-  border-radius: 5px;
-}
-
-.success {
-  background-color: #d4edda;
-  color: #155724;
-}
-
-.error {
-  background-color: #f8d7da;
-  color: #721c24;
-}
-
-.menu-container {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  margin-top: 30px;
-}
-
-.menu-item {
-  background-color: #4CAF50;
-  color: white;
-  padding: 15px 30px;
-  text-decoration: none;
-  border-radius: 5px;
-  font-weight: bold;
-  transition: background-color 0.3s;
-}
-
-.menu-item:hover {
-  background-color: #45a049;
-}
-
 .main-page {
-  background: #fff;
-  color: #222;
+  background: var(--darker-bg);
+  color: var(--text-primary);
   min-height: 100vh;
   width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.main-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    circle at 30% 30%, 
+    rgba(99, 102, 241, 0.08), 
+    transparent 40%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.main-page::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    circle at 70% 70%, 
+    rgba(6, 182, 212, 0.08), 
+    transparent 40%
+  );
+  pointer-events: none;
+  z-index: 0;
 }
 
 .container {
   max-width: 1200px;
   margin: 0 auto;
   padding: 0 20px;
+  position: relative;
+  z-index: 1;
 }
 
 .navbar {
@@ -222,27 +175,20 @@ export default {
   justify-content: center;
   margin: 0 auto 30px auto;
   font-size: 3.2rem;
+  font-weight: 700;
+  background: linear-gradient(to right, var(--primary), var(--secondary), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
 }
 
 .char {
+  color: white;
   opacity: 0;
   animation: typing 0.5s forwards;
   position: relative;
 }
-
-/* .char::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: #1a1a1a;
-  transform: scaleX(0);
-  transform-origin: left;
-  animation: underline 0.3s forwards;
-  animation-delay: inherit;
-} */
 
 @keyframes typing {
   from {
@@ -307,7 +253,7 @@ export default {
   align-items: center;
   justify-content: center;
   gap: 30px;
-  margin: 60px 0;
+  margin: 80px 0;
   text-align: center;
 }
 
@@ -320,20 +266,58 @@ export default {
 
 .hero-text p {
   font-size: 1.15rem;
-  color: #666;
+  color: var(--text-secondary);
   margin-bottom: 32px;
   line-height: 1.5;
 }
 
 .detail-btn {
-  background: #222;
-  color: #fff;
+  background: linear-gradient(to right, var(--primary), var(--accent));
+  color: white;
   border: none;
-  border-radius: 20px;
+  border-radius: 8px;
   padding: 12px 32px;
   font-size: 1.1rem;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.detail-btn::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    45deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.2) 45%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0.2) 55%,
+    transparent 60%
+  );
+  transition: transform 0.5s ease;
+  transform: translateX(-100%) translateY(-100%) rotate(45deg);
+  z-index: 1;
+}
+
+.detail-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+}
+
+.detail-btn:hover::before {
+  transform: translateX(100%) translateY(100%) rotate(45deg);
+}
+
+.detail-btn span {
+  position: relative;
+  z-index: 2;
 }
 
 /* 기존 스타일 유지 */
@@ -366,12 +350,29 @@ export default {
 .news-section {
   padding: 60px 0;
   text-align: center;
+  position: relative;
+}
+
+.news-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--primary), transparent);
 }
 
 .news-section h2 {
   font-size: 1.8rem;
   font-weight: 600;
   margin-bottom: 40px;
+  background: linear-gradient(to right, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  display: inline-block;
 }
 
 .hashtag-loading {
@@ -379,6 +380,7 @@ export default {
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  color: var(--text-secondary);
 }
 
 .loading-gif {
@@ -393,34 +395,46 @@ export default {
 }
 
 .keyword-tag {
-  background: #f3f4f6;
-  color: #374151;
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--text-primary);
   padding: 8px 16px;
   border-radius: 999px;
   font-weight: 500;
   font-size: 0.95rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
 .keyword-tag:hover {
-  background: #222;
-  color: #fff;
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(99, 102, 241, 0.4);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
 }
 
 @media (max-width: 768px) {
   .main-hero {
     flex-direction: column;
     text-align: center;
+    margin: 40px 0;
   }
   
-  .hero-image img {
-    width: 100%;
-    max-width: 420px;
+  .animated-text {
+    font-size: 2.5rem;
   }
   
-  .menu {
-    display: none;
+  .hero-text p {
+    font-size: 1rem;
+  }
+  
+  .detail-btn {
+    padding: 10px 24px;
+    font-size: 1rem;
+  }
+  
+  .keyword-tag {
+    font-size: 0.85rem;
   }
 }
 </style> 

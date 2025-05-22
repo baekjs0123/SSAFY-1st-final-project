@@ -211,12 +211,24 @@ export default {
   padding: 20px;
   max-width: 1400px;
   margin: 0 auto;
+  position: relative;
+  z-index: 1;
+  background-color: white;
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
 }
 
 .title {
   text-align: center;
   margin-bottom: 30px;
-  font-size: 24px;
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(to right, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  display: inline-block;
+  width: 100%;
 }
 
 .content-container {
@@ -228,16 +240,17 @@ export default {
   width: 300px;
   flex-shrink: 0;
   position: sticky;
-  top: 20px;
+  top: 90px;
   height: fit-content;
   align-self: flex-start;
 }
 
 .filter-box {
-  background-color: #f8f9fa;
+  background-color: white;
   border-radius: 10px;
   padding: 20px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
 .filter-box h3 {
@@ -245,7 +258,7 @@ export default {
   margin-bottom: 15px;
   color: #333;
   font-size: 18px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid rgba(99, 102, 241, 0.3);
   padding-bottom: 10px;
 }
 
@@ -264,10 +277,20 @@ export default {
 .filter-item input {
   width: 100%;
   padding: 10px;
-  border: 1px solid #ddd;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  background-color: #f9f9ff;
+  color: #333;
   border-radius: 5px;
   font-size: 14px;
   box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+.filter-item select:focus,
+.filter-item input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
 }
 
 .search-input {
@@ -280,17 +303,19 @@ export default {
 }
 
 .search-btn {
-  background-color: #4CAF50;
+  background: linear-gradient(to right, var(--primary), var(--accent));
   color: white;
   border: none;
   border-radius: 5px;
   padding: 10px 15px;
   cursor: pointer;
   font-weight: bold;
+  transition: all 0.3s ease;
 }
 
 .search-btn:hover {
-  background-color: #45a049;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
 }
 
 .main-content {
@@ -313,24 +338,33 @@ export default {
 
 .products-table-container {
   overflow-x: auto;
+  border-radius: 10px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  background-color: white;
+  border: 1px solid rgba(99, 102, 241, 0.1);
 }
 
 .products-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 10px;
+  margin: 0;
 }
 
 .products-table th, .products-table td {
-  border: 1px solid #ddd;
-  padding: 10px;
+  border: 1px solid #eee;
+  padding: 12px;
   text-align: center;
+  color: #333;
 }
 
 .products-table th {
-  background-color: #f2f2f2;
+  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  color: white;
+  font-weight: 600;
   position: sticky;
   top: 0;
+  z-index: 1;
+  border: none;
 }
 
 .term-header {
@@ -339,8 +373,12 @@ export default {
 }
 
 .products-table tr:hover {
-  background-color: #f5f5f5;
+  background-color: #f5f6ff;
   cursor: pointer;
+}
+
+.products-table tr:nth-child(even) {
+  background-color: #fafbff;
 }
 
 .highlight {
@@ -352,84 +390,134 @@ export default {
   text-align: center;
   padding: 30px;
   font-style: italic;
-  color: #888;
+  color: #666;
 }
 
 /* 모달 스타일 */
 .modal {
   position: fixed;
-  z-index: 1;
+  z-index: 100;
   left: 0;
   top: 0;
   width: 100%;
   height: 100%;
   overflow: auto;
-  background-color: rgba(0,0,0,0.4);
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .modal-content {
-  background-color: #fefefe;
+  background-color: white;
+  color: #333;
   margin: auto;
-  padding: 20px;
-  border-radius: 8px;
+  padding: 25px;
+  border-radius: 12px;
   width: 80%;
   max-width: 700px;
   max-height: 80vh;
   overflow-y: auto;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  position: relative;
 }
 
 .close {
-  color: #aaa;
+  color: #666;
   float: right;
   font-size: 28px;
   font-weight: bold;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .close:hover,
 .close:focus {
-  color: black;
+  color: var(--primary);
   text-decoration: none;
+}
+
+.modal-content h3 {
+  font-size: 24px;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(to right, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .modal-details {
   margin-top: 20px;
 }
 
+.modal-details p {
+  margin-bottom: 10px;
+  line-height: 1.6;
+  color: #444;
+}
+
+.modal-details strong {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
 .interest-rates-table {
-  margin-top: 20px;
+  margin-top: 30px;
+}
+
+.interest-rates-table h4 {
+  font-size: 18px;
+  margin-bottom: 15px;
+  color: #333;
 }
 
 .interest-rates-table table {
   width: 100%;
   border-collapse: collapse;
   margin-top: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .interest-rates-table th,
 .interest-rates-table td {
-  border: 1px solid #ddd;
-  padding: 8px;
+  border: 1px solid #eee;
+  padding: 10px;
   text-align: center;
+  color: #333;
 }
 
 .interest-rates-table th {
-  background-color: #f2f2f2;
+  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  color: white;
+  font-weight: 600;
+}
+
+.interest-rates-table tr:hover {
+  background-color: #f5f6ff;
+}
+
+.interest-rates-table tr:nth-child(even) {
+  background-color: #fafbff;
 }
 
 .special-condition, .etc-note {
-  margin-top: 20px;
+  margin-top: 25px;
   padding: 15px;
-  background-color: #f9f9f9;
-  border-radius: 5px;
+  background-color: #f9f9ff;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
 }
 
-h4 {
-  margin-bottom: 10px;
+.special-condition h4, .etc-note h4 {
   color: #333;
+  margin-bottom: 10px;
+  font-size: 18px;
 }
 
 @media (max-width: 768px) {
@@ -441,6 +529,17 @@ h4 {
     width: 100%;
     position: relative;
     top: 0;
+  }
+  
+  .modal-content {
+    width: 95%;
+    padding: 15px;
+  }
+  
+  .products-table th, 
+  .products-table td {
+    padding: 8px;
+    font-size: 14px;
   }
 }
 </style> 
