@@ -9,6 +9,28 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
     },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+    },
+    {
+      path: '/signup',
+      name: 'signup',
+      component: () => import('../views/SignupView.vue'),
+    },
+    {
+      path: '/logout',
+      name: 'logout',
+      component: () => import('../views/LogoutView.vue'),
+    },
+    {
+      path: '/google/callback',
+      name: 'google-callback',
+      component: () => import('../views/GoogleAuthCallbackView.vue')
+    },
+
+
 
   ],
 })

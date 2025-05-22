@@ -1,5 +1,4 @@
 from django.shortcuts import render
-
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.core.mail import send_mail
@@ -9,6 +8,11 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+from dj_rest_auth.registration.views import SocialLoginView
+
 from .models import EmailVerification
 from .serializers import (
     EmailVerificationSerializer, 
@@ -16,47 +20,75 @@ from .serializers import (
     CustomTokenObtainPairSerializer
 )
 
-User = get_user_model()
 
-class CustomTokenObtainPairView(TokenObtainPairView):
-    """JWT 토큰 발급 뷰"""
-    serializer_class = CustomTokenObtainPairSerializer
-    
-    def post(self, request, *args, **kwargs):
-        # 기본 인증 처리
-        response = super().post(request, *args, **kwargs)
-        
-        # 추가 인증 단계가 필요함을 알림
-        if response.status_code == 200:
-            user = User.objects.get(username=request.data.get('username'))
-            
-            # 인증 코드 생성 및 이메일 발송
-            verification = EmailVerification.generate_code(user)
-            
-            subject = '[Right Now Finance] 로그인 인증 코드'
-            message = f"""안녕하세요, {user.username}님!
 
-로그인을 완료하기 위한 인증 코드는 다음과 같습니다:
-{verification.code}
 
-이 코드는 10분 후에 만료됩니다.
-본인이 요청하지 않은 경우 이 메일을 무시하세요.
 
-감사합니다,
-Right Now Finance 팀"""
-            
-            send_mail(
-                subject,
-                message,
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email]
+class GoogleLoginCallbackView(APIView):
+    def post(self, request):
+        code = request.data.get('code')
+        redirect_uri = request.data.get('redirect_uri')
+
+        if not code:
+            return Response(
+                {"error": "Authorization code is required"}, 
+                status=status.HTTP_400_BAD_REQUEST
             )
+
+        try:
+            adapter = GoogleOAuth2Adapter()
+            provider = adapter.get_provider()
+            token = provider.get_token(code, redirect_uri)
             
-            # 응답 수정하여 인증 단계 필요함을 알림
-            response.data['requires_verification'] = True
-            response.data['user_email'] = user.email
+            # 구글에서 사용자 정보 가져오기
+            profile_data = provider.get_profile_data(token)
+            email = profile_data.get('email')
             
-        return response
+            if not email:
+                return Response(
+                    {"error": "Email not provided"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # 사용자 생성 또는 가져오기
+            user, created = User.objects.get_or_create(
+                email=email,
+                defaults={
+                    'username': email,
+                    'is_active': True
+                }
+            )
+
+            # JWT 토큰 발급
+            refresh = RefreshToken.for_user(user)
+            
+            return Response({
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+                'user_email': user.email
+            })
+
+        except Exception as e:
+            print(f"Google login error: {str(e)}")  # 디버깅용
+            return Response(
+                {"error": str(e)}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 class VerifyEmailCodeView(APIView):
     """이메일로 발송된 인증 코드 확인"""
@@ -125,3 +157,71 @@ def logout_view(request):
         return Response({"message": "성공적으로 로그아웃되었습니다."}, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    
+    
+    
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def test_auth(request):
+    return Response({
+        "message": "인증 성공",
+        "user": request.user.username
+    })
+    
+
+
+
+User = get_user_model()
+
+class GoogleLoginCallbackView(APIView):
+    def post(self, request):
+        code = request.data.get('code')
+        redirect_uri = request.data.get('redirect_uri')
+
+        if not code:
+            return Response(
+                {"error": "Authorization code is required"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            adapter = GoogleOAuth2Adapter()
+            provider = adapter.get_provider()
+            token = provider.get_token(code, redirect_uri)
+            
+            # 구글에서 사용자 정보 가져오기
+            profile_data = provider.get_profile_data(token)
+            email = profile_data.get('email')
+            
+            if not email:
+                return Response(
+                    {"error": "Email not provided"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # 사용자 생성 또는 가져오기
+            user, created = User.objects.get_or_create(
+                email=email,
+                defaults={
+                    'username': email,
+                    'is_active': True
+                }
+            )
+
+            # JWT 토큰 발급
+            refresh = RefreshToken.for_user(user)
+            
+            return Response({
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+                'user_email': user.email
+            })
+
+        except Exception as e:
+            print(f"Google login error: {str(e)}")  # 디버깅용
+            return Response(
+                {"error": str(e)}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )

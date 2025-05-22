@@ -17,7 +17,10 @@
           <li>채용</li>
           <li>기업뱅킹</li>
         </ul>
-        <button class="start-btn">시작하기</button>
+        <div class="auth-buttons">
+          <router-link to="/login" class="login-btn">로그인</router-link>
+          <router-link to="/signup" class="signup-btn">회원가입</router-link>
+        </div>
       </nav>
 
       <!-- 메인 홍보 영역 -->
@@ -88,6 +91,32 @@ onMounted(() => {
 </script>
 
 <style scoped>
+
+.auth-buttons {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.login-btn, .signup-btn {
+  padding: 8px 16px;
+  border-radius: 20px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.login-btn {
+  color: #222;
+}
+
+.signup-btn {
+  background: #222;
+  color: #fff;
+}
+
+
+
+
 .main-page {
   background: #fff;
   color: #222;
