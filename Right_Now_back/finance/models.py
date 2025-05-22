@@ -1,61 +1,110 @@
 from django.db import models
-from django.conf import settings
-
-class Product(models.Model):
-    """예적금 금융 상품 정보"""
-    name = models.CharField("상품명", max_length=255)
-    bank = models.CharField("은행명", max_length=255)
-    interest_rate = models.DecimalField("금리(%)", max_digits=5, decimal_places=2)
-    min_duration = models.PositiveIntegerField("최소 기간(월)")
-    max_duration = models.PositiveIntegerField("최대 기간(월)")
-
-    class Meta:
-        verbose_name = "금융 상품"
-        verbose_name_plural = "금융 상품 목록"
-
-    def __str__(self):
-        return f"{self.bank} - {self.name}"
 
 
-class Enrollment(models.Model):
-    """회원의 금융 상품 가입 내역"""
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="enrollments",
-        verbose_name="회원"
+# Create your models here.
+    
+class DepositProducts(models.Model):
+
+    JOIN_DENY_CHOICES = [
+        (1, '제한없음'),
+        (2, '서민전용'),
+        (3, '일부제한'),
+    ]
+
+    fin_prdt_cd = models.TextField(
+        unique=True,
+        db_column='fin_prdt_cd'
     )
-    product = models.ForeignKey(
-        Product,
-        on_delete=models.CASCADE,
-        related_name="enrollments",
-        verbose_name="상품"
+    kor_co_nm = models.TextField(
+        db_column='kor_co_nm'
     )
-    enrollment_date = models.DateTimeField("가입일시", auto_now_add=True)
+    fin_prdt_nm = models.TextField(
+        db_column='fin_prdt_nm'
+    )
+    etc_note = models.TextField(
+        db_column='etc_note'
+    )
 
-    class Meta:
-        unique_together = ('user', 'product')
-        verbose_name = "가입 내역"
-        verbose_name_plural = "가입 내역 목록"
+    join_deny = models.IntegerField(
+        choices=JOIN_DENY_CHOICES,
+        db_column='join_deny',
+        help_text="가입 제한: 1-제한없음, 2-서민전용, 3-일부제한"
+    )
 
-    def __str__(self):
-        return f"{self.user.username} → {self.product.name}"
+    join_member = models.TextField(
+        db_column='join_member',
+        help_text="가입대상"
+    )
+    join_way = models.TextField(
+        db_column='join_way',
+        help_text="가입방법"
+    )
+    spcl_cnd = models.TextField(
+        db_column='spcl_cnd',
+        help_text="우대조건"
+    )
+
+class DepositOptions(models.Model):
+    product = models.ForeignKey(DepositProducts, on_delete=models.CASCADE)
+    fin_prdt_cd = models.CharField(max_length=100)
+    intr_rate_type_nm = models.CharField(max_length=100)
+    intr_rate = models.FloatField()
+    intr_rate2 = models.FloatField()
+    save_trm = models.IntegerField()
+
+# 적금 상품 모델
+class SavingProducts(models.Model):
+    JOIN_DENY_CHOICES = [
+        (1, '제한없음'),
+        (2, '서민전용'),
+        (3, '일부제한'),
+    ]
+
+    fin_prdt_cd = models.TextField(
+        unique=True,
+        db_column='fin_prdt_cd'
+    )
+    kor_co_nm = models.TextField(
+        db_column='kor_co_nm'
+    )
+    fin_prdt_nm = models.TextField(
+        db_column='fin_prdt_nm'
+    )
+    etc_note = models.TextField(
+        db_column='etc_note'
+    )
+    join_deny = models.IntegerField(
+        choices=JOIN_DENY_CHOICES,
+        db_column='join_deny',
+        help_text="가입 제한: 1-제한없음, 2-서민전용, 3-일부제한"
+    )
+    join_member = models.TextField(
+        db_column='join_member',
+        help_text="가입대상"
+    )
+    join_way = models.TextField(
+        db_column='join_way',
+        help_text="가입방법"
+    )
+    spcl_cnd = models.TextField(
+        db_column='spcl_cnd',
+        help_text="우대조건"
+    )
+    mtrt_int = models.TextField(
+        db_column='mtrt_int',
+        help_text="만기 후 이자율",
+        null=True,
+        blank=True
+    )
+
+# 적금 옵션 모델
+class SavingOptions(models.Model):
+    product = models.ForeignKey(SavingProducts, on_delete=models.CASCADE)
+    fin_prdt_cd = models.CharField(max_length=100)
+    intr_rate_type_nm = models.CharField(max_length=100)
+    intr_rate = models.FloatField()
+    intr_rate2 = models.FloatField()
+    save_trm = models.IntegerField()
+    rsrv_type_nm = models.CharField(max_length=100, null=True, blank=True)
     
 
-class Portfolio(models.Model):
-    """회원 포트폴리오 (저축 성향 등)"""
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="portfolios",
-        verbose_name="회원"
-    )
-    savings_tendency = models.CharField("저축 성향", max_length=255)
-    favorite_bank = models.CharField("최애 은행", max_length=255)
-
-    class Meta:
-        verbose_name = "포트폴리오"
-        verbose_name_plural = "포트폴리오 목록"
-
-    def __str__(self):
-        return f"{self.user.username} 포트폴리오"
