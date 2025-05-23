@@ -1,0 +1,547 @@
+<template>
+  <div class="deposit">
+    <h2 class="title">정기예금</h2>
+
+    <div class="content-container">
+      <!-- 필터링 사이드바 -->
+      <div class="sidebar" v-if="!financeStore.loading">
+        <div class="filter-box">
+          <h3>검색 조건</h3>
+          
+          <div class="filter-item">
+            <label for="bank">은행 선택하기</label>
+            <select v-model="financeStore.selectedDepositBank" id="bank" @change="filterProducts">
+              <option value="">전체 은행</option>
+              <option v-for="bank in financeStore.depositBankList" :key="bank" :value="bank">{{ bank }}</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label for="term">저축 기간</label>
+            <select v-model="financeStore.selectedDepositTerm" id="term" @change="filterProducts">
+              <option value="">전체 기간</option>
+              <option value="under12">12개월 미만</option>
+              <option value="12">12개월(1년)</option>
+              <option value="24">24개월(2년)</option>
+              <option value="36">36개월(3년)</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label for="sort-option">정렬 옵션</label>
+            <select v-model="financeStore.depositSortOption" id="sort-option" @change="filterProducts">
+              <option value="">기본 정렬</option>
+              <option value="intr_rate_asc">기본금리 오름차순</option>
+              <option value="intr_rate_desc">기본금리 내림차순</option>
+              <option value="intr_rate2_asc">최고우대금리 오름차순</option>
+              <option value="intr_rate2_desc">최고우대금리 내림차순</option>
+            </select>
+          </div>
+          
+          <div class="filter-item">
+            <label for="search">상품명 검색</label>
+            <div class="search-input">
+              <input 
+                type="text" 
+                v-model="financeStore.depositSearchKeyword" 
+                @input="filterProducts" 
+                placeholder="상품명 검색"
+                id="search"
+              >
+              <button @click="filterProducts" class="search-btn">검색</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 메인 콘텐츠 영역 -->
+      <div class="main-content">
+        <!-- 로딩 표시 -->
+        <div v-if="financeStore.loading" class="loading">
+          데이터를 불러오는 중입니다...
+        </div>
+
+        <!-- 상품 목록 테이블 -->
+        <div v-if="!financeStore.loading" class="products-table-container">
+          <div class="result-count">
+            총 {{ financeStore.filteredGroupedDepositProducts.length }}개의 상품이 검색되었습니다.
+          </div>
+          <table class="products-table">
+            <thead>
+              <tr>
+                <th>은행명</th>
+                <th>상품명</th>
+                <th>금리 유형</th>
+                <th class="term-header">6개월<br/>(Click to sort<br/>ascending)</th>
+                <th class="term-header">12개월<br/>(Click to sort<br/>ascending)</th>
+                <th class="term-header">24개월<br/>(Click to sort<br/>ascending)</th>
+                <th class="term-header">36개월<br/>(Click to sort<br/>ascending)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="product in financeStore.filteredGroupedDepositProducts" :key="product.fin_prdt_cd" @click="showProductDetail(product)">
+                <td>{{ product.kor_co_nm }}</td>
+                <td>{{ product.fin_prdt_nm }}</td>
+                <td>{{ getIntrRateType(product) }}</td>
+                <td>{{ getInterestRate(product, 6) }}</td>
+                <td>{{ getInterestRate(product, 12) }}</td>
+                <td>{{ getInterestRate(product, 24) }}</td>
+                <td>{{ getInterestRate(product, 36) }}</td>
+              </tr>
+              <tr v-if="financeStore.filteredGroupedDepositProducts.length === 0">
+                <td colspan="8" class="no-data">데이터가 없습니다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상품 상세정보 모달 -->
+    <div v-if="selectedProduct" class="modal">
+      <div class="modal-content">
+        <span class="close" @click="closeModal">&times;</span>
+        <h3>{{ selectedProduct.fin_prdt_nm }}</h3>
+        <div class="modal-details">
+          <p><strong>은행명:</strong> {{ selectedProduct.kor_co_nm }}</p>
+          <p><strong>가입 방법:</strong> {{ selectedProduct.join_way }}</p>
+          <p><strong>가입 대상:</strong> {{ selectedProduct.join_member }}</p>
+          
+          <div class="interest-rates-table">
+            <h4>금리 정보</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>저축 기간</th>
+                  <th>금리 유형</th>
+                  <th>기본 금리</th>
+                  <th>최고 우대금리</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="option in selectedProduct.options" :key="`${option.fin_prdt_cd}-${option.save_trm}`">
+                  <td>{{ option.save_trm }}개월</td>
+                  <td>{{ option.intr_rate_type_nm }}</td>
+                  <td>{{ option.intr_rate >= 0 ? option.intr_rate + '%' : '-' }}</td>
+                  <td class="highlight">{{ option.intr_rate2 >= 0 ? option.intr_rate2 + '%' : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <div class="special-condition">
+            <h4>우대조건</h4>
+            <p>{{ selectedProduct.spcl_cnd || '우대조건 없음' }}</p>
+          </div>
+          
+          <div class="etc-note">
+            <h4>기타 유의사항</h4>
+            <p>{{ selectedProduct.etc_note || '기타 유의사항 없음' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { useFinanceStore } from '@/stores/finance';
+
+export default {
+  name: 'DepositView',
+  data() {
+    return {
+      selectedProduct: null
+    }
+  },
+  created() {
+    this.loadData();
+  },
+  computed: {
+    financeStore() {
+      return useFinanceStore();
+    }
+  },
+  methods: {
+    async loadData() {
+      try {
+        // 모든 예금 상품 및 옵션 가져오기
+        await this.financeStore.fetchAllDepositOptions();
+      } catch (error) {
+        console.error('데이터 로드 중 오류:', error);
+      }
+    },
+    
+    filterProducts() {
+      this.financeStore.filterDepositProducts();
+    },
+    
+    // 특정 개월 수의 금리 반환
+    getInterestRate(product, term) {
+      if (!product.options) return '-';
+      
+      const option = product.options.find(opt => parseInt(opt.save_trm) === term);
+      if (!option) return '-';
+      
+      return option.intr_rate2 >= 0 ? option.intr_rate2 : (option.intr_rate >= 0 ? option.intr_rate : '-');
+    },
+    
+    // 금리 유형 반환 (첫 번째 옵션의 금리 유형 사용)
+    getIntrRateType(product) {
+      if (!product.options || product.options.length === 0) return '-';
+      return product.options[0].intr_rate_type_nm || '-';
+    },
+    
+    showProductDetail(product) {
+      this.selectedProduct = product;
+    },
+    
+    closeModal() {
+      this.selectedProduct = null;
+    }
+  }
+}
+</script>
+
+<style scoped>
+.deposit {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+  background-color: white;
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+}
+
+.title {
+  text-align: center;
+  margin-bottom: 30px;
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(to right, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  display: inline-block;
+  width: 100%;
+}
+
+.content-container {
+  display: flex;
+  gap: 20px;
+}
+
+.sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 90px;
+  height: fit-content;
+  align-self: flex-start;
+}
+
+.filter-box {
+  background-color: white;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.filter-box h3 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  color: #333;
+  font-size: 18px;
+  border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+  padding-bottom: 10px;
+}
+
+.filter-item {
+  margin-bottom: 15px;
+}
+
+.filter-item label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #555;
+}
+
+.filter-item select, 
+.filter-item input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  background-color: #f9f9ff;
+  color: #333;
+  border-radius: 5px;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+.filter-item select:focus,
+.filter-item input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.search-input {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+  width: 100%;
+  align-items: center;
+}
+
+.search-input input {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.search-btn {
+  background: linear-gradient(to right, var(--primary), var(--accent));
+  color: white;
+  border: none;
+  border-radius: 5px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.search-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.main-content {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.loading {
+  text-align: center;
+  padding: 50px;
+  font-size: 18px;
+  color: #666;
+}
+
+.result-count {
+  margin-bottom: 15px;
+  font-size: 14px;
+  color: #666;
+}
+
+.products-table-container {
+  overflow-x: auto;
+  border-radius: 10px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  background-color: white;
+  border: 1px solid rgba(99, 102, 241, 0.1);
+}
+
+.products-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.products-table th, .products-table td {
+  border: 1px solid #eee;
+  padding: 12px;
+  text-align: center;
+  color: #333;
+}
+
+.products-table th {
+  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  color: white;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border: none;
+}
+
+.term-header {
+  font-size: 13px;
+  min-width: 90px;
+}
+
+.products-table tr:hover {
+  background-color: #f5f6ff;
+  cursor: pointer;
+}
+
+.products-table tr:nth-child(even) {
+  background-color: #fafbff;
+}
+
+.highlight {
+  color: #e91e63;
+  font-weight: bold;
+}
+
+.no-data {
+  text-align: center;
+  padding: 30px;
+  font-style: italic;
+  color: #666;
+}
+
+/* 모달 스타일 */
+.modal {
+  position: fixed;
+  z-index: 100;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background-color: white;
+  color: #333;
+  margin: auto;
+  padding: 25px;
+  border-radius: 12px;
+  width: 80%;
+  max-width: 700px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  position: relative;
+}
+
+.close {
+  color: #666;
+  float: right;
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.close:hover,
+.close:focus {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.modal-content h3 {
+  font-size: 24px;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(to right, var(--primary), var(--secondary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.modal-details {
+  margin-top: 20px;
+}
+
+.modal-details p {
+  margin-bottom: 10px;
+  line-height: 1.6;
+  color: #444;
+}
+
+.modal-details strong {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.interest-rates-table {
+  margin-top: 30px;
+}
+
+.interest-rates-table h4 {
+  font-size: 18px;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.interest-rates-table table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.interest-rates-table th,
+.interest-rates-table td {
+  border: 1px solid #eee;
+  padding: 10px;
+  text-align: center;
+  color: #333;
+}
+
+.interest-rates-table th {
+  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  color: white;
+  font-weight: 600;
+}
+
+.interest-rates-table tr:hover {
+  background-color: #f5f6ff;
+}
+
+.interest-rates-table tr:nth-child(even) {
+  background-color: #fafbff;
+}
+
+.special-condition, .etc-note {
+  margin-top: 25px;
+  padding: 15px;
+  background-color: #f9f9ff;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.special-condition h4, .etc-note h4 {
+  color: #333;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+@media (max-width: 768px) {
+  .content-container {
+    flex-direction: column;
+  }
+  
+  .sidebar {
+    width: 100%;
+    position: relative;
+    top: 0;
+  }
+  
+  .modal-content {
+    width: 95%;
+    padding: 15px;
+  }
+  
+  .products-table th, 
+  .products-table td {
+    padding: 8px;
+    font-size: 14px;
+  }
+}
+</style> 
