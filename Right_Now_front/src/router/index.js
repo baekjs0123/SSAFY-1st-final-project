@@ -13,6 +13,7 @@ import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
+import GoogleCallbackView from '../views/GoogleCallbackView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -86,6 +87,11 @@ const router = createRouter({
       path: '/change-password',
       name: 'change-password',
       component: ChangePasswordView
+    },
+    {
+      path: '/accounts/google/callback',
+      name: 'google-callback',
+      component: GoogleCallbackView
     }
   ],
 })

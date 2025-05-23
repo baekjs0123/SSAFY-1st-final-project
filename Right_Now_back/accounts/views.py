@@ -5,13 +5,16 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model, login as auth_login
 from .serializers import (
     UserRegistrationSerializer, 
     UserLoginSerializer, 
     ChangePasswordSerializer,
     UserProfileSerializer
 )
+import os
+import urllib.parse
+import requests
 
 # Create your views here.
 
@@ -117,3 +120,112 @@ def update_profile(request):
             'user': serializer.data
         }, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['GET'])
+def google_login(request):
+    client_id = os.getenv('GOOGLE_CLIENT_ID')
+    redirect_uri = 'http://localhost:5173/accounts/google/callback/'
+    scope = 'openid email profile'
+    response_type = 'code'
+
+    google_auth_url = (
+        "https://accounts.google.com/o/oauth2/v2/auth?"
+        + urllib.parse.urlencode(
+            {
+                'client_id': client_id,
+                'redirect_uri': redirect_uri,
+                'response_type': response_type,
+                'scope': scope,
+                'prompt': 'select_account',
+            }
+        )
+    )
+    
+    return Response({'auth_url': google_auth_url})
+
+@api_view(['GET'])
+def google_callback(request):
+    User = get_user_model()
+
+    try:
+        code = request.GET.get('code')
+        if not code:
+            return Response({'error': '인증 코드가 제공되지 않았습니다.'}, status=400)
+
+        access_token = get_access_token(code)
+        if not access_token:
+            return Response({'error': '액세스 토큰을 받지 못했습니다.'}, status=400)
+
+        email, name = get_user_info(access_token)
+        if not email or not name:
+            return Response({'error': '사용자 정보를 가져오지 못했습니다.'}, status=400)
+
+        # 사용자 생성 또는 업데이트
+        try:
+            user, created = User.objects.get_or_create(
+                email=email,
+                defaults={
+                    'username': email,
+                    'first_name': name,
+                    'is_active': True,
+                    'password': User.objects.make_random_password()  # 랜덤 비밀번호 설정
+                }
+            )
+
+            if not created:
+                # 기존 사용자의 경우 이름 업데이트
+                user.first_name = name
+                user.is_active = True  # 계정 활성화 상태 유지
+                user.save()
+
+            # JWT 토큰 생성
+            refresh = RefreshToken.for_user(user)
+            
+            return Response({
+                'message': f'{user.first_name}님 환영합니다!',
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'first_name': user.first_name,
+                    'age': getattr(user, 'age', None),
+                    'current_assets': getattr(user, 'current_assets', None),
+                    'salary': getattr(user, 'salary', None),
+                },
+                'tokens': {
+                    'refresh': str(refresh),
+                    'access': str(refresh.access_token),
+                }
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({'error': f'사용자 생성/업데이트 중 오류 발생: {str(e)}'}, status=500)
+
+    except Exception as e:
+        return Response({'error': f'Google 로그인 처리 중 오류 발생: {str(e)}'}, status=500)
+
+def get_access_token(code):
+    token_url = 'https://oauth2.googleapis.com/token'
+    data = {
+        'code': code,
+        'client_id': os.getenv('GOOGLE_CLIENT_ID'),
+        'client_secret': os.getenv('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri': "http://localhost:5173/accounts/google/callback/",
+        'grant_type': 'authorization_code',
+    }
+    response = requests.post(token_url, data=data)
+    token_data = response.json()
+    return token_data.get('access_token')
+
+def get_user_info(access_token):
+    userinfo_url = 'https://www.googleapis.com/oauth2/v2/userinfo'
+    userinfo_response = requests.get(
+        userinfo_url,
+        headers={'Authorization': f'Bearer {access_token}'}
+    )
+    userinfo = userinfo_response.json()
+    email = userinfo.get('email')
+    name = userinfo.get('name')
+    if not email or not name:
+        raise ValueError('Failed to get user info from Google')
+    return email, name

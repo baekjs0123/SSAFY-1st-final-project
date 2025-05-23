@@ -5,7 +5,7 @@ import axios from 'axios'
 
 import App from './App.vue'
 import router from './router'
-import { useAuthStore } from './stores/auth'
+import { useAuthStore } from './stores/authStore'
 
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)

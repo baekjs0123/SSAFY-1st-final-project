@@ -141,6 +141,15 @@
           <span v-if="authStore.isLoading" class="loading-spinner"></span>
           {{ authStore.isLoading ? '가입 중...' : '회원가입' }}
         </button>
+
+        <div class="divider">
+          <span>또는</span>
+        </div>
+
+        <button type="button" @click="handleGoogleLogin" class="google-login-btn">
+          <img src="https://www.google.com/favicon.ico" alt="Google" class="google-icon">
+          Google로 계속하기
+        </button>
       </form>
 
       <div class="form-footer">
@@ -153,7 +162,8 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../stores/authStore'
+import axios from 'axios'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -217,6 +227,16 @@ const handleRegister = async () => {
   } else {
     errorMessage.value = result.message
     errors.value = result.errors || {}
+  }
+}
+
+const handleGoogleLogin = async () => {
+  try {
+    const response = await axios.get('http://localhost:8000/accounts/google/login/')
+    window.location.href = response.data.auth_url
+  } catch (error) {
+    errorMessage.value = 'Google 로그인 중 오류가 발생했습니다.'
+    console.error('Google login failed:', error)
   }
 }
 </script>
@@ -411,6 +431,54 @@ const handleRegister = async () => {
 
 .link:hover {
   color: var(--primary-dark);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 20px 0;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid rgba(75, 85, 99, 0.3);
+}
+
+.divider span {
+  padding: 0 10px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.google-login-btn {
+  width: 100%;
+  padding: 12px;
+  background: white;
+  color: #333;
+  border: 1px solid rgba(75, 85, 99, 0.3);
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.google-login-btn:hover {
+  background: #f8f9fa;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.google-icon {
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 640px) {
