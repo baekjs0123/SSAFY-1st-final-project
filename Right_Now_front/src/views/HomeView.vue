@@ -39,7 +39,7 @@
 </template>
 
 <script>
-import { useFinanceStore } from '@/stores/finance';
+import { useFinanceStore } from '@/stores/financeStore';
 import { ref, onMounted } from 'vue';
 import axios from 'axios'
 
