@@ -164,10 +164,10 @@ const getCurrentLocation = () => {
         })
         
         const iwContent = `
-          <div style="padding:10px;text-align:center;">
-            <strong>현재 위치</strong><br>
-            <small>위도: ${lat.toFixed(6)}</small><br>
-            <small>경도: ${lng.toFixed(6)}</small>
+          <div style="padding:10px;text-align:center;background:white;color:#1f2937;border-radius:6px;">
+            <strong style="color:#111827;">현재 위치</strong><br>
+            <small style="color:#6b7280;">위도: ${lat.toFixed(6)}</small><br>
+            <small style="color:#6b7280;">경도: ${lng.toFixed(6)}</small>
           </div>
         `
         
@@ -205,9 +205,7 @@ const searchBanks = async () => {
   loading.value = true
   
   try {
-    // services 라이브러리가 필요한 시점에 로드
-    await loadServicesLibrary()
-    
+    // services 라이브러리는 메인 스크립트에서 이미 로드됨
     const ps = new kakao.maps.services.Places()
     ps.keywordSearch(query, (data, status) => {
       loading.value = false
@@ -233,15 +231,22 @@ const searchBanks = async () => {
             // 마커 클릭 이벤트
             kakao.maps.event.addListener(marker, 'click', () => {
               const iwContent = `
-                <div style="padding:15px;width:280px;font-size:13px;">
-                  <strong style="font-size:14px;">${place.place_name}</strong><br>
-                  <p style="margin:8px 0;color:#666;">${place.address_name}</p>
-                  ${place.phone ? `<p style="margin:4px 0;color:#666;">📞 ${place.phone}</p>` : ''}
-                  <button onclick="findRoute(${place.y}, ${place.x}, '${place.place_name}')" 
-                          style="width:100%;padding:8px;background:#3b82f6;color:white;
-                                border:none;border-radius:6px;cursor:pointer;margin-top:8px;font-weight:500;">
-                    길찾기
-                  </button>
+                <div style="padding:15px;width:280px;font-size:13px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+                  <strong style="font-size:14px;color:#111827;">${place.place_name}</strong><br>
+                  <p style="margin:8px 0;color:#6b7280;">${place.address_name}</p>
+                  ${place.phone ? `<p style="margin:4px 0;color:#6b7280;">📞 ${place.phone}</p>` : ''}
+                  <div style="margin-top:12px;">
+                    <button onclick="findRoute(${place.y}, ${place.x}, '${place.place_name}')" 
+                            style="width:100%;padding:8px;background:#3b82f6;color:white;
+                                  border:none;border-radius:6px;cursor:pointer;font-weight:500;margin-bottom:6px;">
+                      길찾기
+                    </button>
+                    <button onclick="openKakaoMapRoute(${place.y}, ${place.x}, '${place.place_name}')" 
+                            style="width:100%;padding:6px;background:#9B59B6;color:white;
+                                  border:none;border-radius:6px;cursor:pointer;font-size:12px;">
+                      카카오맵에서 정확한 경로 보기
+                    </button>
+                  </div>
                 </div>
               `
               
@@ -388,10 +393,14 @@ const findCarRoute = async (origin, destination, placeName) => {
     routeInfoWindow = new kakao.maps.InfoWindow({
       position: new kakao.maps.LatLng(origin.lat, origin.lng),
       content: `
-        <div style="padding:12px;font-size:13px;text-align:center;min-width:200px;">
-          <strong>🚗 ${placeName}까지</strong><br>
-          거리: ${(distance / 1000).toFixed(1)}km<br>
-          예상 시간: ${Math.floor(duration / 60)}분
+        <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+          <strong style="color:#111827;">🚗 ${placeName}까지</strong><br>
+          <span style="color:#6b7280;">거리: ${(distance / 1000).toFixed(1)}km</span><br>
+          <span style="color:#6b7280;">예상 시간: ${Math.floor(duration / 60)}분</span><br>
+          <button onclick="openKakaoMapRoute(${destination.lat}, ${destination.lng}, '${placeName}')" 
+                  style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
+            카카오맵에서 정확한 경로 보기
+          </button>
         </div>
       `
     })
@@ -460,11 +469,15 @@ const findStraightLineRoute = (originPosition, destinationPosition, mode, placeN
   routeInfoWindow = new kakao.maps.InfoWindow({
     position: originPosition,
     content: `
-      <div style="padding:12px;font-size:13px;text-align:center;min-width:200px;">
-        <strong>${emoji} ${placeName}까지</strong><br>
-        직선 거리: ${distance.toFixed(2)}km<br>
-        예상 시간: 약 ${timeMinutes}분<br>
-        <small style="color:#666;">* 실제 이동 거리와 시간은 더 길 수 있습니다</small>
+      <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+        <strong style="color:#111827;">${emoji} ${placeName}까지</strong><br>
+        <span style="color:#6b7280;">직선 거리: ${distance.toFixed(2)}km</span><br>
+        <span style="color:#6b7280;">예상 시간: 약 ${timeMinutes}분</span><br>
+        <small style="color:#9ca3af;">* 실제 이동 거리와 시간은 더 길 수 있습니다</small><br>
+        <button onclick="openKakaoMapRoute(${destinationPosition.getLat()}, ${destinationPosition.getLng()}, '${placeName}')" 
+                style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
+          카카오맵에서 정확한 경로 보기
+        </button>
       </div>
     `
   })
@@ -502,12 +515,12 @@ const findPublicTransitRoute = (origin, destination, placeName) => {
   routeInfoWindow = new kakao.maps.InfoWindow({
     position: originPosition,
     content: `
-      <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;">
-        <strong>🚆 ${placeName}까지</strong><br>
-        직선 거리: ${distance.toFixed(2)}km<br>
-        예상 시간: 약 ${timeMinutes}분<br>
-        <small style="color:#666;">* 실제 이동 시간은 환승 및 대기 시간에 따라 다를 수 있습니다</small><br>
-        <button onclick="openKakaoMapForTransit(${destination.lat}, ${destination.lng}, '${placeName}')" 
+      <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+        <strong style="color:#111827;">🚆 ${placeName}까지</strong><br>
+        <span style="color:#6b7280;">직선 거리: ${distance.toFixed(2)}km</span><br>
+        <span style="color:#6b7280;">예상 시간: 약 ${timeMinutes}분</span><br>
+        <small style="color:#9ca3af;">* 실제 이동 시간은 환승 및 대기 시간에 따라 다를 수 있습니다</small><br>
+        <button onclick="openKakaoMapRoute(${destination.lat}, ${destination.lng}, '${placeName}')" 
                 style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
           카카오맵에서 정확한 경로 보기
         </button>
@@ -533,37 +546,6 @@ const deg2rad = (deg) => {
   return deg * (Math.PI/180)
 }
 
-// services 라이브러리 동적 로드
-const loadServicesLibrary = () => {
-  return new Promise((resolve, reject) => {
-    // 이미 services가 로드되었는지 확인
-    if (window.kakao.maps.services) {
-      console.log('services 라이브러리가 이미 로드되어 있습니다.')
-      resolve()
-      return
-    }
-
-    console.log('services 라이브러리를 동적으로 로드합니다.')
-    
-    const script = document.createElement('script')
-    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:'
-    script.src = `${protocol}//dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_MAP_API_KEY}&libraries=services&autoload=false`
-    script.type = 'text/javascript'
-    
-    script.onload = () => {
-      console.log('services 라이브러리 로드 완료')
-      resolve()
-    }
-    
-    script.onerror = (error) => {
-      console.error('services 라이브러리 로드 실패:', error)
-      reject(new Error('services 라이브러리 로드 실패'))
-    }
-    
-    document.head.appendChild(script)
-  })
-}
-
 // 카카오맵 스크립트 로드
 const loadKakaoMapScript = () => {
   return new Promise((resolve, reject) => {
@@ -578,8 +560,10 @@ const loadKakaoMapScript = () => {
     console.log('현재 프로토콜:', window.location.protocol)
 
     // 이미 카카오맵이 로드되었는지 확인
-    if (window.kakao && window.kakao.maps) {
-      console.log('카카오맵이 이미 로드되어 있습니다.')
+    if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) {
+      console.log('카카오맵이 이미 완전히 로드되어 있습니다.')
+      initMapDirectly()
+      setupGlobalFunctions()
       resolve()
       return
     }
@@ -594,9 +578,8 @@ const loadKakaoMapScript = () => {
     console.log('카카오맵 스크립트를 새로 로드합니다.')
     
     const script = document.createElement('script')
-    // 현재 페이지 프로토콜에 맞춰 스크립트 URL 설정 (일단 services 라이브러리 제외)
     const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:'
-    script.src = `${protocol}//dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_MAP_API_KEY}`
+    script.src = `${protocol}//dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_MAP_API_KEY}&libraries=services&autoload=false`
     script.type = 'text/javascript'
     script.async = false
     script.defer = false
@@ -614,50 +597,17 @@ const loadKakaoMapScript = () => {
       clearTimeout(timeout)
       console.log('카카오맵 스크립트 로드 완료')
       
-      // 카카오맵 API가 완전히 로드될 때까지 대기
+      // kakao.maps.load를 사용하여 완전한 초기화
       if (window.kakao && window.kakao.maps) {
-        // kakao.maps.load() 콜백을 사용하여 완전한 초기화 보장
         window.kakao.maps.load(() => {
           console.log('카카오맵 API 초기화 완료')
-          // LatLng 생성자가 준비될 때까지 대기
-          const checkAndInit = () => {
-            if (window.kakao.maps.LatLng && typeof window.kakao.maps.LatLng === 'function') {
-              console.log('LatLng 생성자 준비 완료')
-              initMapDirectly()
-              setupGlobalFunctions()
-              resolve()
-            } else {
-              console.log('LatLng 생성자 대기 중...')
-              setTimeout(checkAndInit, 100) // 100ms 후 재시도
-            }
-          }
-          checkAndInit()
+          initMapDirectly()
+          setupGlobalFunctions()
+          resolve()
         })
       } else {
-        // 약간의 지연 후 다시 확인
-        setTimeout(() => {
-          if (window.kakao && window.kakao.maps) {
-            window.kakao.maps.load(() => {
-              console.log('카카오맵 API 지연 초기화 완료')
-              // LatLng 생성자가 준비될 때까지 대기
-              const checkAndInit = () => {
-                if (window.kakao.maps.LatLng && typeof window.kakao.maps.LatLng === 'function') {
-                  console.log('LatLng 생성자 지연 준비 완료')
-                  initMapDirectly()
-                  setupGlobalFunctions()
-                  resolve()
-                } else {
-                  console.log('LatLng 생성자 지연 대기 중...')
-                  setTimeout(checkAndInit, 100) // 100ms 후 재시도
-                }
-              }
-              checkAndInit()
-            })
-          } else {
-            console.error('카카오맵 스크립트는 로드되었지만 kakao 객체가 없습니다.')
-            reject(new Error('카카오맵 API 로드 실패'))
-          }
-        }, 1000)
+        console.error('카카오맵 스크립트는 로드되었지만 kakao 객체가 없습니다.')
+        reject(new Error('카카오맵 API 로드 실패'))
       }
     }
     
@@ -718,22 +668,25 @@ const initMapDirectly = () => {
 // 전역 함수 설정
 const setupGlobalFunctions = () => {
   window.findRoute = findRoute
-  window.openKakaoMapForTransit = (lat, lng, placeName) => {
+  
+  // 새로운 통합 카카오맵 경로 함수
+  window.openKakaoMapRoute = (lat, lng, placeName) => {
     if (!currentPosition) {
       alert('현재 위치를 먼저 설정해주세요.')
+      getCurrentLocation()
       return
     }
     
-    const url = `kakaomap://route?sp=${currentPosition.lat},${currentPosition.lng}&ep=${lat},${lng}&by=PUBLICTRANSIT`
+    // 웹 카카오맵 URL 생성
+    const webUrl = `https://map.kakao.com/link/to/${encodeURIComponent(placeName)},${lat},${lng}/from/${encodeURIComponent('현재위치')},${currentPosition.lat},${currentPosition.lng}`
     
-    if (confirm('대중교통 경로는 카카오맵 앱에서 확인할 수 있습니다. 앱으로 이동하시겠습니까?')) {
-      window.location.href = url
-      
-      setTimeout(() => {
-        const webUrl = `https://map.kakao.com/link/to/${encodeURIComponent(placeName)},${lat},${lng}/from/${encodeURIComponent('현재위치')},${currentPosition.lat},${currentPosition.lng}`
-        window.open(webUrl, '_blank')
-      }, 3000)
-    }
+    // 새 탭에서 카카오맵 열기
+    window.open(webUrl, '_blank')
+  }
+  
+  // 기존 대중교통 함수는 호환성을 위해 유지
+  window.openKakaoMapForTransit = (lat, lng, placeName) => {
+    window.openKakaoMapRoute(lat, lng, placeName)
   }
 }
 
