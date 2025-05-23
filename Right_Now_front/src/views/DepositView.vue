@@ -145,7 +145,7 @@
 </template>
 
 <script>
-import { useFinanceStore } from '@/stores/finance';
+import { useFinanceStore } from '@/stores/financeStore';
 
 export default {
   name: 'DepositView',
