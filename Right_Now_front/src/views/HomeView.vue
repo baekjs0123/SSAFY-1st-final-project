@@ -21,7 +21,7 @@
       <section class="news-section">
         <h2>요즘 사람들의 금융 키워드</h2>
         <div v-if="isKeywordLoading" class="hashtag-loading">
-          <img src="/src/assets/coins.gif" alt="Loading" class="loading-gif" />
+          <div class="loading-spinner"></div>
           <p>금융 키워드 생성 중...</p>
         </div>
         <div class="keywords" v-if="!isKeywordLoading && financialKeywords.length">
@@ -29,6 +29,7 @@
             v-for="(keyword, index) in financialKeywords" 
             :key="index"
             class="keyword-tag"
+            @click="handleKeywordClick(keyword)"
           >
             #{{ keyword }}
           </span>
@@ -42,6 +43,7 @@
 import { useFinanceStore } from '@/stores/financeStore';
 import { ref, onMounted } from 'vue';
 import axios from 'axios'
+import coinsGif from '@/assets/coins.gif'
 
 export default {
   name: 'HomeView',
@@ -65,12 +67,74 @@ export default {
     const isKeywordLoading = ref(true)
     const financialKeywords = ref([])
 
-    // 임시 키워드 데이터
-    const tempKeywords = [
-      '주식투자', '금리인상', '재테크', '부동산시장', 
-      '주택담보대출', '연금저축', '주식시장', '금융상품',
-      '채권투자', '예금이자', 'ETF투자', '주식분석'
-    ]
+    const loadKeywords = async () => {
+      isKeywordLoading.value = true
+      try {
+        const apiKey = import.meta.env.VITE_OPENAI_API_KEY
+        if (!apiKey) {
+          throw new Error('OpenAI API 키가 설정되지 않았습니다.')
+        }
+
+        const response = await axios.post('https://api.openai.com/v1/chat/completions', {
+          model: 'gpt-4o-mini',
+          messages: [
+            { 
+              role: 'system', 
+              content: '당신은 금융 전문가입니다. 매번 다른 금융 관련 키워드를 생성해주세요.' 
+            },
+            { 
+              role: 'user', 
+              content: '현재 트렌드에 맞는 금융 관련 키워드 20개를 한국어로 쉼표로 구분해서 알려줘. 불필요한 설명 없이 키워드만 나열해줘.' 
+            }
+          ],
+          temperature: 0.9, // 더 다양한 응답을 위해 temperature 증가
+          max_tokens: 150
+        }, {
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+          }
+        })
+
+        if (!response.data.choices?.[0]?.message?.content) {
+          throw new Error('API 응답 형식이 올바르지 않습니다.')
+        }
+
+        const content = response.data.choices[0].message.content.trim()
+        const blacklist = ['예요', '이렇게요', '합니다', '것입니다', '알겠습니다', '감사합니다', '결과입니다']
+        
+        const keywords = content
+          .split(',')
+          .map(k => k.trim().toLowerCase().replace(/^[0-9]+[.)]?\s*/, '').replace(/[^가-힣a-zA-Z0-9]+/g, ''))
+          .filter(k => k.length >= 2 && !blacklist.includes(k))
+
+        if (keywords.length === 0) {
+          throw new Error('유효한 키워드가 생성되지 않았습니다.')
+        }
+
+        // 키워드 순서를 무작위로 섞기
+        financialKeywords.value = keywords.sort(() => Math.random() - 0.5)
+      } catch (error) {
+        console.error('❗금융 키워드 로딩 오류:', error)
+        // 에러 발생 시 기본 키워드 사용 (순서 무작위)
+        const defaultKeywords = [
+          '주식투자', '금리인상', '재테크', '부동산시장', 
+          '주택담보대출', '연금저축', '주식시장', '금융상품',
+          '채권투자', '예금이자', 'ETF투자', '주식분석',
+          '펀드투자', '주식매매', '투자전략', '자산관리',
+          '주식시세', '투자심리', '주식공부', '주식기초'
+        ]
+        financialKeywords.value = defaultKeywords.sort(() => Math.random() - 0.5)
+      } finally {
+        isKeywordLoading.value = false
+      }
+    }
+
+    // 키워드 클릭 이벤트 핸들러
+    const handleKeywordClick = (keyword) => {
+      // 여기에 키워드 클릭 시 실행할 로직 추가
+      console.log('선택된 키워드:', keyword)
+    }
 
     onMounted(() => {
       // 애니메이션 후 hero-text 표시 (모든 글자 표시 완료 후 0.5초 지연)
@@ -78,11 +142,8 @@ export default {
         showHeroText.value = true
       }, titleText.length * 150 + 500)
 
-      // 임시로 2초 후에 키워드 표시
-      setTimeout(() => {
-        financialKeywords.value = tempKeywords
-        isKeywordLoading.value = false
-      }, 2000)
+      // 키워드 로드
+      loadKeywords()
     })
     
     return {
@@ -94,6 +155,7 @@ export default {
       showHeroText,
       isKeywordLoading,
       financialKeywords,
+      handleKeywordClick
     };
   }
 }
@@ -381,8 +443,19 @@ export default {
   color: var(--text-secondary);
 }
 
-.loading-gif {
-  width: 60px;
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(99, 102, 241, 0.1);
+  border-left-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .keywords {
