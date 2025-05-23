@@ -24,9 +24,6 @@
               <option value="12">12개월(1년)</option>
               <option value="24">24개월(2년)</option>
               <option value="36">36개월(3년)</option>
-              <option value="48">48개월(4년)</option>
-              <option value="60">60개월(5년)</option>
-              <option value="over60">60개월 초과(5년 이상)</option>
             </select>
           </div>
           
@@ -328,10 +325,14 @@ export default {
 .search-input {
   display: flex;
   gap: 5px;
+  flex-wrap: nowrap;
+  width: 100%;
+  align-items: center;
 }
 
 .search-input input {
   flex-grow: 1;
+  min-width: 0;
 }
 
 .search-btn {
@@ -343,6 +344,7 @@ export default {
   cursor: pointer;
   font-weight: bold;
   transition: all 0.3s ease;
+  white-space: nowrap;
 }
 
 .search-btn:hover {

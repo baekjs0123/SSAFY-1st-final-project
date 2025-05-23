@@ -1,8 +1,6 @@
 <template>
   <div class="main-page">
     <div class="container">
-
-
       <!-- 메인 홍보 영역 -->
       <section class="main-hero">
         <div class="logo animated-text" ref="animatedLogo">

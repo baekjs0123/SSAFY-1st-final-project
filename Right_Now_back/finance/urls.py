@@ -9,7 +9,5 @@ urlpatterns = [
     path("saving-products/", views.saving_products),
     path("deposit-product-options/<str:fin_prdt_cd>/", views.deposit_product_options),
     path("saving-product-options/<str:fin_prdt_cd>/", views.saving_product_options),
-    path('deposit-products/top-rate/', views.top_rate_deposit_products),
-    path('saving-products/top-rate/', views.top_rate_saving_products),
 ]
 
