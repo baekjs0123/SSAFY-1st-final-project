@@ -5,6 +5,7 @@ import axios from 'axios'
 
 import App from './App.vue'
 import router from './router'
+import { useAuthStore } from './stores/auth'
 
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
@@ -17,4 +18,11 @@ const app = createApp(App)
 app.use(pinia)
 app.use(router)
 
-app.mount('#app')
+// 앱 초기화 시 인증 상태 복원
+const initializeApp = async () => {
+  const authStore = useAuthStore()
+  await authStore.initializeAuth()
+  app.mount('#app')
+}
+
+initializeApp()
