@@ -9,6 +9,9 @@ from rest_framework.response import Response
 from rest_framework import status
 from .serializers import DepositProductsSerializer, DepositOptionsSerializer, SavingProductsSerializer, SavingOptionsSerializer
 
+import os
+import pandas as pd
+
 # 정기예금 상품 목록 및 옵션 목록 저장 (모든 페이지 저장)
 @api_view(['GET'])
 def get_save_deposit_products(request):
@@ -236,3 +239,59 @@ def saving_product_options(request, fin_prdt_cd):
         return Response({'message': '해당 상품의 옵션이 존재하지 않습니다.'}, status=status.HTTP_404_NOT_FOUND)
     serializer = SavingOptionsSerializer(options, many=True)
     return Response(serializer.data, status=status.HTTP_200_OK)
+
+# 금/은 가격 데이터 제공 API
+@api_view(['GET'])
+def commodity_prices(request):
+    commodity_type = request.GET.get('type')  # 기본값은 gold
+    
+    try:
+        # 데이터 파일 경로 설정
+        if commodity_type == 'gold':
+            file_path = os.path.join(settings.BASE_DIR, 'data', 'Gold_prices.xlsx')
+        else:
+            file_path = os.path.join(settings.BASE_DIR, 'data', 'Silver_prices.xlsx')
+        
+        # 파일 존재 여부 확인
+        if not os.path.exists(file_path):
+            return Response({'error': f'{commodity_type} 가격 데이터 파일을 찾을 수 없습니다.'}, 
+                            status=status.HTTP_404_NOT_FOUND)
+        
+        # 엑셀 파일 읽기
+        df = pd.read_excel(file_path)
+        
+        # 날짜 컬럼이 있는지 확인하고 날짜 형식으로 변환
+        if 'Date' in df.columns:
+            df['Date'] = pd.to_datetime(df['Date']).dt.strftime('%Y-%m-%d')
+        elif '날짜' in df.columns:
+            df['Date'] = pd.to_datetime(df['날짜']).dt.strftime('%Y-%m-%d')
+            df = df.rename(columns={'날짜': 'Date'})
+        
+        # 가격 컬럼 확인 및 변환
+        if 'Price' in df.columns:
+            price_column = 'Price'
+        elif '가격' in df.columns:
+            price_column = '가격'
+            df = df.rename(columns={'가격': 'Price'})
+        else:
+            # 데이터 포맷이 다른 경우를 위한 예외 처리
+            numeric_columns = df.select_dtypes(include=['number']).columns
+            if len(numeric_columns) > 0:
+                price_column = numeric_columns[0]
+                df = df.rename(columns={price_column: 'Price'})
+                price_column = 'Price'
+            else:
+                return Response({'error': '가격 데이터를 찾을 수 없습니다.'}, 
+                               status=status.HTTP_400_BAD_REQUEST)
+        
+        # 필요한 컬럼만 선택해서 딕셔너리 목록으로 변환
+        result = df[['Date', 'Price']].to_dict(orient='records')
+        
+        return Response({
+            'commodity_type': commodity_type,
+            'data': result
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({'error': f'데이터 처리 중 오류 발생: {str(e)}'}, 
+                       status=status.HTTP_500_INTERNAL_SERVER_ERROR)

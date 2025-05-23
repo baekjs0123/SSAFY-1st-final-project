@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import DepositView from '../views/DepositView.vue'
 import SavingView from '../views/SavingView.vue'
+import CommodityCompareView from '../views/CommodityCompareView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -21,9 +22,12 @@ const router = createRouter({
       name: 'saving',
       component: SavingView,
     },
+    {
+      path: '/commodity-compare',
+      name: 'commodity-compare',
+      component: CommodityCompareView,
+    },
   ],
 })
-
-
 
 export default router
