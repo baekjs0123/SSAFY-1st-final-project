@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from .serializers import DepositProductsSerializer, DepositOptionsSerializer, SavingProductsSerializer, SavingOptionsSerializer
 
-# A. 정기예금 상품 목록 및 옵션 목록 저장 (모든 페이지 저장)
+# 정기예금 상품 목록 및 옵션 목록 저장 (모든 페이지 저장)
 @api_view(['GET'])
 def get_save_deposit_products(request):
     try:
@@ -193,7 +193,7 @@ def get_save_saving_products(request):
     except Exception as e:
         return JsonResponse({'error': f'처리 중 오류 발생: {e}'}, status=500)
 
-# B. 전체 정기예금 상품 목록 출력, C. 정기예금 상품 추가하기
+# 전체 정기예금 상품 목록 출력, 정기예금 상품 추가하기
 @api_view(["GET", "POST"])
 @parser_classes([JSONParser, FormParser, MultiPartParser])
 def deposit_products(request):
@@ -202,16 +202,6 @@ def deposit_products(request):
         products = DepositProducts.objects.all()
         serializer = DepositProductsSerializer(products, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-
-    # — POST: 새 상품 추가 —
-    serializer = DepositProductsSerializer(data=request.data)
-    if serializer.is_valid():
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-    return Response(
-        {'message': '이미 있는 데이터이거나, 데이터가 잘못 입력되었습니다.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
 
 # 전체 적금 상품 목록 출력 및 적금 상품 추가하기
 @api_view(["GET", "POST"])
@@ -223,17 +213,7 @@ def saving_products(request):
         serializer = SavingProductsSerializer(products, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-    # — POST: 새 상품 추가 —
-    serializer = SavingProductsSerializer(data=request.data)
-    if serializer.is_valid():
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-    return Response(
-        {'message': '이미 있는 데이터이거나, 데이터가 잘못 입력되었습니다.'},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
-
-# D. 특정 상품의 옵션 리스트 출력
+# 특정 상품의 옵션 리스트 출력
 @api_view(['GET'])
 def deposit_product_options(request, fin_prdt_cd):
     # 해당 상품 코드에 연결된 옵션 조회
@@ -256,31 +236,3 @@ def saving_product_options(request, fin_prdt_cd):
         return Response({'message': '해당 상품의 옵션이 존재하지 않습니다.'}, status=status.HTTP_404_NOT_FOUND)
     serializer = SavingOptionsSerializer(options, many=True)
     return Response(serializer.data, status=status.HTTP_200_OK)
-
-# E. 금리가 가장 높은 상품의 정보 출력
-@api_view(["GET"])
-def top_rate_deposit_products(request):
-    top_option = DepositOptions.objects.order_by('-intr_rate2').first()
-    top_option_serializer = DepositOptionsSerializer(top_option)
-    top_product = top_option.product
-    top_rate_product_serializer = DepositProductsSerializer(top_product)
-    response_data = {
-        'deposit_product': top_rate_product_serializer.data,
-        'options': top_option_serializer.data,
-    }
-    
-    return Response(response_data, status=status.HTTP_200_OK)
-
-# 금리가 가장 높은 적금 상품의 정보 출력
-@api_view(["GET"])
-def top_rate_saving_products(request):
-    top_option = SavingOptions.objects.order_by('-intr_rate2').first()
-    top_option_serializer = SavingOptionsSerializer(top_option)
-    top_product = top_option.product
-    top_rate_product_serializer = SavingProductsSerializer(top_product)
-    response_data = {
-        'saving_product': top_rate_product_serializer.data,
-        'options': top_option_serializer.data,
-    }
-    
-    return Response(response_data, status=status.HTTP_200_OK)
