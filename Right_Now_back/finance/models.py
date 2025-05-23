@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 
 
 # Create your models here.
@@ -106,5 +107,67 @@ class SavingOptions(models.Model):
     intr_rate2 = models.FloatField()
     save_trm = models.IntegerField()
     rsrv_type_nm = models.CharField(max_length=100, null=True, blank=True)
+
+
+# 사용자 가입 상품 모델
+class UserSubscription(models.Model):
+    """사용자가 가입한 예적금 상품"""
+    
+    PRODUCT_TYPE_CHOICES = [
+        ('deposit', '예금'),
+        ('saving', '적금'),
+    ]
+    
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE,
+        related_name='finance_subscriptions',
+        verbose_name="사용자"
+    )
+    product_type = models.CharField(
+        max_length=10, 
+        choices=PRODUCT_TYPE_CHOICES,
+        verbose_name="상품 유형"
+    )
+    product_code = models.CharField(
+        max_length=100,
+        verbose_name="상품 코드"
+    )
+    product_name = models.CharField(
+        max_length=200,
+        verbose_name="상품명"
+    )
+    bank_name = models.CharField(
+        max_length=100,
+        verbose_name="은행명"
+    )
+    interest_rate = models.FloatField(
+        verbose_name="기본 금리",
+        null=True,
+        blank=True
+    )
+    max_interest_rate = models.FloatField(
+        verbose_name="최고 금리",
+        null=True,
+        blank=True
+    )
+    save_term = models.IntegerField(
+        verbose_name="저축 기간 (개월)",
+        null=True,
+        blank=True
+    )
+    subscribed_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="가입일"
+    )
+    
+    class Meta:
+        unique_together = ('user', 'product_code', 'product_type')
+        verbose_name = "사용자 가입 상품"
+        verbose_name_plural = "사용자 가입 상품 목록"
+        ordering = ['-subscribed_at']
+    
+    def __str__(self):
+        return f"{self.user.username} - {self.product_name}"
     
 

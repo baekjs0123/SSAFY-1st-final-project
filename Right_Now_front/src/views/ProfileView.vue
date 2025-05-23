@@ -47,6 +47,71 @@
             </div>
           </div>
         </div>
+
+        <!-- 가입한 상품 섹션 -->
+        <div class="info-section">
+          <h3 class="section-title">
+            가입한 금융상품 
+            <span class="product-count">({{ subscriptions.length }}개)</span>
+          </h3>
+          
+          <div v-if="loading" class="loading">
+            데이터를 불러오는 중...
+          </div>
+          
+          <div v-else-if="subscriptions.length === 0" class="no-products">
+            <p>가입한 금융상품이 없습니다.</p>
+            <div class="product-links">
+              <router-link to="/deposit" class="product-link">예금 상품 보기</router-link>
+              <router-link to="/saving" class="product-link">적금 상품 보기</router-link>
+            </div>
+          </div>
+          
+          <div v-else class="products-section">
+            <div class="products-list">
+              <div 
+                v-for="subscription in subscriptions" 
+                :key="subscription.id"
+                class="product-card"
+              >
+                <div class="product-header">
+                  <div class="product-type">
+                    {{ subscription.product_type === 'deposit' ? '예금' : '적금' }}
+                  </div>
+                  <div class="product-date">{{ formatDate(subscription.subscribed_at) }}</div>
+                </div>
+                <div class="product-name">{{ subscription.product_name }}</div>
+                <div class="product-bank">{{ subscription.bank_name }}</div>
+                <div class="product-details">
+                  <div class="detail-item">
+                    <span class="detail-label">기간</span>
+                    <span class="detail-value">{{ subscription.save_term }}개월</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">기본금리</span>
+                    <span class="detail-value">{{ subscription.interest_rate }}%</span>
+                  </div>
+                  <div class="detail-item">
+                    <span class="detail-label">최고금리</span>
+                    <span class="detail-value highlight">{{ subscription.max_interest_rate }}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 금리 차트 -->
+            <div class="chart-section" v-if="subscriptions.length > 0">
+              <h4 class="chart-title">가입 상품 금리 비교</h4>
+              <div class="chart-container">
+                <Bar 
+                  :data="chartData" 
+                  :options="chartOptions"
+                  :key="chartKey"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="action-buttons">
@@ -76,13 +141,36 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import axios from 'axios'
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js'
+import { Bar } from 'vue-chartjs'
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend
+)
 
 const router = useRouter()
 const authStore = useAuthStore()
 const user = ref(null)
+const subscriptions = ref([])
+const loading = ref(false)
+const chartKey = ref(0)
 
 const formatDate = (dateString) => {
   if (!dateString) return '-'
@@ -109,12 +197,154 @@ const handleLogout = async () => {
   }
 }
 
+// 가입한 상품 조회
+const fetchSubscriptions = async () => {
+  loading.value = true
+  try {
+    const response = await axios.get('http://localhost:8000/finance/user-subscriptions/', {
+      headers: {
+        'Authorization': `Bearer ${authStore.accessToken}`
+      }
+    })
+    subscriptions.value = response.data.subscriptions
+  } catch (error) {
+    console.error('가입 상품 조회 중 오류:', error)
+    subscriptions.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+// 차트 데이터
+const chartData = computed(() => {
+  if (subscriptions.value.length === 0) return { labels: [], datasets: [] }
+  
+  const labels = subscriptions.value.map(sub => 
+    `${sub.product_name.length > 20 ? sub.product_name.substring(0, 20) + '...' : sub.product_name}`
+  )
+  
+  const basicRates = subscriptions.value.map(sub => sub.interest_rate || 0)
+  const maxRates = subscriptions.value.map(sub => sub.max_interest_rate || 0)
+  
+  return {
+    labels,
+    datasets: [
+      {
+        label: '기본 금리',
+        data: basicRates,
+        backgroundColor: 'rgba(99, 102, 241, 0.7)',
+        borderColor: 'rgba(99, 102, 241, 1)',
+        borderWidth: 2,
+        borderRadius: 4,
+      },
+      {
+        label: '최고 우대금리',
+        data: maxRates,
+        backgroundColor: 'rgba(6, 182, 212, 0.7)',
+        borderColor: 'rgba(6, 182, 212, 1)',
+        borderWidth: 2,
+        borderRadius: 4,
+      }
+    ]
+  }
+})
+
+// 차트 옵션
+const chartOptions = computed(() => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      display: true,
+      position: 'top',
+      labels: {
+        color: '#e5e7eb',
+        font: {
+          size: 12
+        }
+      }
+    },
+    title: {
+      display: false
+    },
+    tooltip: {
+      mode: 'index',
+      intersect: false,
+      backgroundColor: 'rgba(17, 24, 39, 0.9)',
+      titleColor: '#e5e7eb',
+      bodyColor: '#e5e7eb',
+      borderColor: 'rgba(99, 102, 241, 0.3)',
+      borderWidth: 1,
+      callbacks: {
+        afterLabel: function(context) {
+          const subscription = subscriptions.value[context.dataIndex]
+          return [
+            `은행: ${subscription.bank_name}`,
+            `기간: ${subscription.save_term}개월`,
+            `유형: ${subscription.product_type === 'deposit' ? '예금' : '적금'}`
+          ]
+        }
+      }
+    }
+  },
+  scales: {
+    x: {
+      grid: {
+        color: 'rgba(75, 85, 99, 0.3)',
+      },
+      ticks: {
+        color: '#9ca3af',
+        font: {
+          size: 11
+        },
+        maxRotation: 45,
+        minRotation: 0
+      }
+    },
+    y: {
+      beginAtZero: true,
+      grid: {
+        color: 'rgba(75, 85, 99, 0.3)',
+      },
+      ticks: {
+        color: '#9ca3af',
+        font: {
+          size: 11
+        },
+        callback: function(value) {
+          return value + '%'
+        }
+      },
+      title: {
+        display: true,
+        text: '금리 (%)',
+        color: '#e5e7eb',
+        font: {
+          size: 12,
+          weight: 'bold'
+        }
+      }
+    }
+  },
+  elements: {
+    bar: {
+      borderSkipped: false,
+    }
+  }
+}))
+
+// 차트 데이터가 변경될 때마다 차트를 다시 렌더링
+watch(subscriptions, () => {
+  chartKey.value += 1
+}, { deep: true })
+
 onMounted(async () => {
   if (authStore.isAuthenticated) {
     const result = await authStore.fetchUserProfile()
     if (result.success) {
       user.value = result.user
     }
+    await fetchSubscriptions()
   } else {
     router.push('/login')
   }
@@ -137,7 +367,7 @@ onMounted(async () => {
   border-radius: 24px;
   padding: 40px;
   width: 100%;
-  max-width: 600px;
+  max-width: 900px;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5),
               0 0 0 1px rgba(255, 255, 255, 0.05);
 }
@@ -199,15 +429,15 @@ onMounted(async () => {
 
 .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
 }
 
 .info-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
+  padding: 16px 20px;
   background: rgba(17, 24, 39, 0.4);
   border: 1px solid rgba(75, 85, 99, 0.3);
   border-radius: 12px;
@@ -283,6 +513,170 @@ onMounted(async () => {
   height: 20px;
 }
 
+/* 가입한 상품 섹션 스타일 */
+.product-count {
+  font-size: 0.9rem;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.loading {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.no-products {
+  text-align: center;
+  padding: 30px 20px;
+  background: rgba(17, 24, 39, 0.4);
+  border: 1px solid rgba(75, 85, 99, 0.3);
+  border-radius: 12px;
+}
+
+.no-products p {
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+  font-size: 1rem;
+}
+
+.product-links {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.product-link {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.product-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+}
+
+.products-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.products-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.product-card {
+  background: rgba(17, 24, 39, 0.4);
+  border: 1px solid rgba(75, 85, 99, 0.3);
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.3s ease;
+}
+
+.product-card:hover {
+  background: rgba(17, 24, 39, 0.6);
+  border-color: rgba(99, 102, 241, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+}
+
+.product-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.product-type {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.product-date {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.product-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.product-bank {
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+}
+
+.product-details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.detail-item {
+  text-align: center;
+}
+
+.detail-label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  margin-bottom: 4px;
+}
+
+.detail-value {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.detail-value.highlight {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* 차트 섹션 스타일 */
+.chart-section {
+  background: rgba(17, 24, 39, 0.4);
+  border: 1px solid rgba(75, 85, 99, 0.3);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.chart-title {
+  color: var(--text-primary);
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.chart-container {
+  height: 300px;
+  position: relative;
+}
+
 @media (max-width: 640px) {
   .profile-card {
     padding: 24px;
@@ -309,6 +703,24 @@ onMounted(async () => {
   
   .info-value {
     text-align: center;
+  }
+  
+  .products-list {
+    grid-template-columns: 1fr;
+  }
+  
+  .product-details {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  
+  .product-links {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .chart-container {
+    height: 250px;
   }
 }
 </style> 
