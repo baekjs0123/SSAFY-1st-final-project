@@ -8,7 +8,7 @@
       
       <form @submit.prevent="handleRegister" class="register-form">
         <div class="form-group">
-          <label for="username">사용자명 *</label>
+          <label for="username">아이디 *</label>
           <div class="input-wrapper">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="input-icon">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -18,7 +18,7 @@
               v-model="formData.username"
               type="text"
               required
-              placeholder="사용자명을 입력하세요"
+              placeholder="아이디를 입력하세요"
               :disabled="authStore.isLoading"
             />
           </div>

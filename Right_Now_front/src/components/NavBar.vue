@@ -64,11 +64,6 @@
             </svg>
             은행 찾기
           </router-link>
-          <div class="btn-container">
-            <button class="connect-btn">
-              <span class="btn-text">시작하기</span>
-            </button>
-          </div>
           <template v-if="!authStore.isAuthenticated">
             <div class="btn-container">
               <router-link to="/login" class="auth-btn login-btn">

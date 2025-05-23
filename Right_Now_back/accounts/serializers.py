@@ -15,15 +15,46 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = CustomUser
         fields = ('username', 'email', 'password', 'password_confirm', 'age', 'current_assets', 'salary')
 
+    def validate_current_assets(self, value):
+        """current_assets 필드 검증"""
+        if value is not None and value < 0:
+            raise serializers.ValidationError("현재 자산은 0 이상이어야 합니다.")
+        return value
+
+    def validate_salary(self, value):
+        """salary 필드 검증"""
+        if value is not None and value < 0:
+            raise serializers.ValidationError("연봉은 0 이상이어야 합니다.")
+        return value
+
+    def validate_age(self, value):
+        """age 필드 검증"""
+        if value is not None and (value < 18 or value > 100):
+            raise serializers.ValidationError("나이는 18세 이상 100세 이하여야 합니다.")
+        return value
+
     def validate(self, attrs):
         if 'password_confirm' in attrs and attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")
         return attrs
 
     def create(self, validated_data):
-        validated_data.pop('password_confirm', None)  # password_confirm이 없어도 오류가 나지 않도록
-        user = CustomUser.objects.create_user(**validated_data)
-        return user
+        # password_confirm 제거
+        validated_data.pop('password_confirm', None)
+        
+        # None이 아닌 빈 값들을 None으로 변환
+        if 'current_assets' in validated_data and validated_data['current_assets'] == '':
+            validated_data['current_assets'] = None
+        if 'salary' in validated_data and validated_data['salary'] == '':
+            validated_data['salary'] = None
+        if 'age' in validated_data and validated_data['age'] == '':
+            validated_data['age'] = None
+            
+        try:
+            user = CustomUser.objects.create_user(**validated_data)
+            return user
+        except Exception as e:
+            raise serializers.ValidationError(f"사용자 생성 중 오류가 발생했습니다: {str(e)}")
 
 
 class UserLoginSerializer(serializers.Serializer):
