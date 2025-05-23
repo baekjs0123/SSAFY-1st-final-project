@@ -9,6 +9,10 @@ import ChannelDetailView from '../views/ChannelDetailView.vue'
 import FavoriteChannelsView from '../views/FavoriteChannelsView.vue'
 import LaterView from '../views/LaterView.vue'
 import BankSearchView from '../views/BankSearchView.vue'
+import LoginView from '../views/LoginView.vue'
+import RegisterView from '../views/RegisterView.vue'
+import ProfileView from '../views/ProfileView.vue'
+import ChangePasswordView from '../views/ChangePasswordView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -63,6 +67,26 @@ const router = createRouter({
       name: 'BankSearch',
       component: BankSearchView,
     },
+    {
+      path: '/login',
+      name: 'login',
+      component: LoginView
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: RegisterView
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: ProfileView
+    },
+    {
+      path: '/change-password',
+      name: 'change-password',
+      component: ChangePasswordView
+    }
   ],
 })
 

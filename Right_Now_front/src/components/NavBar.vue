@@ -69,6 +69,49 @@
               <span class="btn-text">시작하기</span>
             </button>
           </div>
+          <template v-if="!authStore.isAuthenticated">
+            <div class="btn-container">
+              <router-link to="/login" class="auth-btn login-btn">
+                로그인
+              </router-link>
+              <router-link to="/register" class="auth-btn register-btn">
+                회원가입
+              </router-link>
+            </div>
+          </template>
+          <template v-else>
+            <div class="user-menu">
+              <span class="welcome-text">{{ authStore.username }}님 환영합니다</span>
+              <div class="dropdown">
+                <button class="dropdown-btn">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </button>
+                <div class="dropdown-content">
+                  <router-link to="/profile" class="dropdown-item">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                    </svg>
+                    프로필
+                  </router-link>
+                  <router-link to="/change-password" class="dropdown-item">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                    </svg>
+                    비밀번호 변경
+                  </router-link>
+                  <button @click="handleLogout" class="dropdown-item logout-item">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 12l-3-3m0 0l-3 3m3-3v9" />
+                    </svg>
+                    로그아웃
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <!-- 모바일 메뉴 버튼 -->
@@ -115,6 +158,42 @@
         <button class="mobile-btn" @click="closeMobileMenu">
           <span class="btn-text">시작하기</span>
         </button>
+        
+        <!-- 모바일 인증 메뉴 -->
+        <template v-if="!authStore.isAuthenticated">
+          <div class="mobile-auth-buttons">
+            <router-link to="/login" class="mobile-auth-btn login-btn" @click="closeMobileMenu">
+              로그인
+            </router-link>
+            <router-link to="/register" class="mobile-auth-btn register-btn" @click="closeMobileMenu">
+              회원가입
+            </router-link>
+          </div>
+        </template>
+        <template v-else>
+          <div class="mobile-user-menu">
+            <span class="mobile-welcome-text">{{ authStore.username }}님 환영합니다</span>
+            <router-link to="/profile" class="mobile-nav-link" @click="closeMobileMenu">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+              </svg>
+              프로필
+            </router-link>
+            <router-link to="/change-password" class="mobile-nav-link" @click="closeMobileMenu">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+              </svg>
+              비밀번호 변경
+            </router-link>
+            <button @click="handleLogout" class="mobile-nav-link logout-link">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 12l-3-3m0 0l-3 3m3-3v9" />
+              </svg>
+              로그아웃
+            </button>
+          </div>
+        </template>
       </div>
     </div>
   </nav>
@@ -122,10 +201,14 @@
 
 <script>
 import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
 
 export default {
   name: 'NavBar',
   setup() {
+    const router = useRouter();
+    const authStore = useAuthStore();
     const isMenuOpen = ref(false);
     const isScrolled = ref(false);
     
@@ -138,8 +221,15 @@ export default {
     };
     
     const goHome = () => {
-      window.location.href = '/';
+      router.push('/');
       closeMobileMenu();
+    };
+
+    const handleLogout = async () => {
+      if (confirm('로그아웃 하시겠습니까?')) {
+        await authStore.logout();
+        router.push('/');
+      }
     };
     
     const checkScroll = () => {
@@ -148,7 +238,7 @@ export default {
     
     onMounted(() => {
       window.addEventListener('scroll', checkScroll);
-      checkScroll(); // 초기 상태 확인
+      checkScroll();
     });
     
     onUnmounted(() => {
@@ -158,9 +248,11 @@ export default {
     return {
       isMenuOpen,
       isScrolled,
+      authStore,
       toggleMobileMenu,
       closeMobileMenu,
-      goHome
+      goHome,
+      handleLogout
     };
   }
 }
@@ -408,74 +500,45 @@ export default {
   color: #f3f4f6;
 }
 
-/* 버튼 스타일 */
+/* 버튼 스타일 수정 */
 .btn-container {
   position: relative;
   margin-left: 1rem;
-  group: btn-group;
-}
-
-.btn-container::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  background: linear-gradient(to right, #6366f1, #a855f7);
-  border-radius: 0.5rem;
-  filter: blur(4px);
-  opacity: 0.75;
-  transition: opacity 0.5s ease;
-}
-
-.btn-container:hover::before {
-  opacity: 1;
-}
-
-.connect-btn {
-  position: relative;
-  z-index: 1;
-  padding: 0.5rem 1rem;
-  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(168, 85, 247, 0.9));
-  border: none;
-  border-radius: 0.5rem;
-  color: white;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  gap: 8px;
+  z-index: 10;
+}
+
+.auth-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
   transition: all 0.3s ease;
-  overflow: hidden;
+  position: relative;
+  z-index: 2;
 }
 
-.connect-btn::before {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    45deg,
-    transparent 40%,
-    rgba(6, 182, 212, 0.2) 45%,
-    rgba(6, 182, 212, 0.4) 50%,
-    rgba(6, 182, 212, 0.2) 55%,
-    transparent 60%
-  );
-  transition: transform 0.5s ease;
-  transform: translateX(-100%) translateY(-100%) rotate(45deg);
+.login-btn {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  border: none;
 }
 
-.connect-btn:hover::before {
-  transform: translateX(100%) translateY(100%) rotate(45deg);
+.login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
-.btn-text {
-  background: linear-gradient(to right, #e2e8f0, #f8fafc);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.register-btn {
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--text-primary);
+}
+
+.register-btn:hover {
+  background: rgba(99, 102, 241, 0.1);
+  transform: translateY(-2px);
 }
 
 /* 모바일 메뉴 토글 버튼 */
@@ -593,5 +656,169 @@ export default {
     width: 2.25rem;
     height: 2.25rem;
   }
+
+  .welcome-text {
+    display: none;
+  }
+  
+  .user-menu {
+    margin-left: auto;
+  }
+}
+
+/* 인증 관련 스타일 */
+.welcome-text {
+  color: var(--text-primary);
+  margin-right: 16px;
+  font-weight: 500;
+}
+
+.user-menu {
+  display: flex;
+  align-items: center;
+}
+
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.dropdown-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  color: var(--text-primary);
+}
+
+.dropdown-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dropdown-content {
+  display: none;
+  position: absolute;
+  right: 0;
+  min-width: 200px;
+  background: var(--dark-bg);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  border-radius: 12px;
+  padding: 8px;
+  z-index: 1000;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.dropdown:hover .dropdown-content {
+  display: block;
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  color: var(--text-primary);
+  text-decoration: none;
+  border-radius: 8px;
+  transition: var(--transition-smooth);
+}
+
+.dropdown-item svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dropdown-item:hover {
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.logout-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  color: #ef4444;
+}
+
+.logout-item:hover {
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* 모바일 인증 관련 스타일 수정 */
+.mobile-auth-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-top: 1px solid rgba(99, 102, 241, 0.2);
+  margin-top: 8px;
+  z-index: 10;
+}
+
+.mobile-auth-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  transition: all 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.mobile-auth-btn.login-btn {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  border: none;
+}
+
+.mobile-auth-btn.login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.mobile-auth-btn.register-btn {
+  background: transparent;
+  border: 1px solid var(--primary);
+  color: var(--text-primary);
+}
+
+.mobile-auth-btn.register-btn:hover {
+  background: rgba(99, 102, 241, 0.1);
+  transform: translateY(-2px);
+}
+
+.mobile-welcome-text {
+  display: block;
+  color: var(--text-primary);
+  padding: 16px;
+  text-align: center;
+  border-top: 1px solid rgba(99, 102, 241, 0.2);
+  margin-top: 8px;
+}
+
+.mobile-user-menu {
+  border-top: 1px solid rgba(99, 102, 241, 0.2);
+  margin-top: 8px;
+}
+
+.logout-link {
+  color: #ef4444 !important;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.logout-link:hover {
+  background: rgba(239, 68, 68, 0.1) !important;
 }
 </style> 
