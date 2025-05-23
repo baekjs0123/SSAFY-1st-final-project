@@ -203,11 +203,14 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const response = await api.get('/accounts/profile/')
       user.value = response.data
-      return { success: true, user: response.data }
+      return {
+        success: true,
+        user: response.data
+      }
     } catch (error) {
       return {
         success: false,
-        message: '프로필 조회 중 오류가 발생했습니다.'
+        message: error.response?.data?.message || '프로필 조회 중 오류가 발생했습니다.'
       }
     }
   }
@@ -217,7 +220,6 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       isLoading.value = true
       const response = await api.put('/accounts/profile/update/', profileData)
-      
       user.value = response.data.user
       return {
         success: true,
@@ -235,11 +237,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // 초기화 시 토큰 설정 및 사용자 정보 복원
+  // 인증 상태 초기화
   const initializeAuth = async () => {
     if (accessToken.value) {
-      setAuthHeaders(accessToken.value)
-      await validateTokenAndRestoreUser()
+      const isValid = await validateTokenAndRestoreUser()
+      if (!isValid) {
+        clearTokens()
+      }
     }
     isInitialized.value = true
   }
@@ -257,15 +261,7 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     fetchUserProfile,
     updateProfile,
-    setTokens,
-    clearTokens,
-    validateTokenAndRestoreUser,
-    initializeAuth
-  }
-}, {
-  persist: {
-    key: 'auth-store',
-    storage: localStorage,
-    paths: ['user'] // user 정보만 지속적으로 저장 (토큰은 별도 localStorage에서 관리)
+    initializeAuth,
+    setTokens
   }
 }) 

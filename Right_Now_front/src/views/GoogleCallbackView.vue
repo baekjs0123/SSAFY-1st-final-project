@@ -9,7 +9,7 @@
 
 <script>
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthStore } from '@/stores/authStore'
 
 export default {
   name: 'GoogleCallbackView',

@@ -70,7 +70,7 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../stores/authStore'
 import axios from 'axios'
 
 const router = useRouter()
