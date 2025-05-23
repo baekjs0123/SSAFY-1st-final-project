@@ -4,8 +4,8 @@ from django.db import models
 class CustomUser(AbstractUser):
     """회원 사용자 모델 확장"""
     age = models.PositiveIntegerField("나이", null=True, blank=True)
-    current_assets = models.DecimalField("현재 자산", max_digits=15, decimal_places=2, null=True, blank=True)
-    salary = models.DecimalField("연봉", max_digits=15, decimal_places=2, null=True, blank=True)
+    current_assets = models.BigIntegerField("현재 자산", null=True, blank=True)
+    salary = models.BigIntegerField("연봉", null=True, blank=True)
 
     def __str__(self):
         return self.username
