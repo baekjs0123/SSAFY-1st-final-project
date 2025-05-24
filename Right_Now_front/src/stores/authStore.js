@@ -32,6 +32,14 @@ export const useAuthStore = defineStore('auth', () => {
     return !!accessToken.value && !!user.value
   })
   const username = computed(() => user.value?.username || '')
+  
+  // 표시용 이름 (성+이름 또는 username)
+  const displayName = computed(() => {
+    if (user.value?.last_name && user.value?.first_name) {
+      return `${user.value.last_name}${user.value.first_name}`
+    }
+    return user.value?.username || ''
+  })
 
   // 토큰 검증 및 사용자 정보 복원
   const validateTokenAndRestoreUser = async () => {
@@ -255,6 +263,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading,
     isAuthenticated,
     username,
+    displayName,
     register,
     login,
     logout,

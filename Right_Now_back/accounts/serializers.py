@@ -100,5 +100,5 @@ class UserProfileSerializer(serializers.ModelSerializer):
     """사용자 프로필 시리얼라이저"""
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'email', 'age', 'current_assets', 'salary', 'date_joined')
+        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'age', 'current_assets', 'salary', 'date_joined')
         read_only_fields = ('id', 'username', 'date_joined') 
