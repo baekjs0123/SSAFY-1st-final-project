@@ -48,6 +48,7 @@ class Channel(models.Model):
     channel_id = models.CharField("채널 ID", max_length=255, unique=True)
     name = models.CharField("채널명", max_length=255)
     description = models.TextField("채널 설명", blank=True)
+    thumbnail_url = models.URLField("썸네일 URL", blank=True, null=True)
     created_at = models.DateTimeField("생성일", auto_now_add=True)
 
     class Meta:
@@ -68,7 +69,6 @@ class Video(models.Model):
         verbose_name="채널"
     )
     title = models.CharField("제목", max_length=255)
-    thumbnail_url = models.URLField("썸네일 URL")
     published_at = models.DateTimeField("게시일")
 
     class Meta:
@@ -80,7 +80,7 @@ class Video(models.Model):
 
 
 class SavedVideo(models.Model):
-    """‘나중에 볼 영상’ 저장"""
+    """'나중에 볼 영상' 저장"""
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

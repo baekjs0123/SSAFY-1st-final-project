@@ -23,7 +23,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
           </svg>
-          저장한 채널
+          구독한 채널
         </button>
       </div>
     </div>
@@ -154,9 +154,14 @@ const searchVideos = async () => {
     hasSearched.value = true
     
     // 검색어 저장
-    // localStorage.setItem('searchQuery', searchQuery.value)
+    localStorage.setItem('searchQuery', searchQuery.value)
     
     await youtubeStore.searchVideos(searchQuery.value)
+    
+    // 검색 결과 저장
+    if (youtubeStore.searchResults.length > 0) {
+      localStorage.setItem('searchResults', JSON.stringify(youtubeStore.searchResults))
+    }
   }
 }
 
@@ -186,7 +191,7 @@ onMounted(async () => {
     searchQuery.value = savedQuery
   }
   
-  // 저장된 검색 결과가 없거나 새로운 검색이 필요한 경우에만 API 호출
+  // 저장된 검색 결과 복원
   const storedResults = localStorage.getItem('searchResults')
   if (storedResults) {
     try {
@@ -202,21 +207,6 @@ onMounted(async () => {
   }
   
   // 검색 입력 필드에 포커스
-  await nextTick()
-  setTimeout(() => {
-    searchInput.value?.focus()
-  }, 300)
-
-  // ✅ 검색 기록 제거 (다시 들어올 때 초기화)
-  localStorage.removeItem('searchResults')
-  localStorage.removeItem('searchQuery')
-
-  // ✅ Pinia store도 초기화
-  youtubeStore.searchResults = []
-  hasSearched.value = false
-  searchQuery.value = ''
-
-  // ✅ 검색창 자동 포커스
   await nextTick()
   setTimeout(() => {
     searchInput.value?.focus()

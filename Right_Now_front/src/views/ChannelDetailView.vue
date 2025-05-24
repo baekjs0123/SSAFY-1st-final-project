@@ -35,10 +35,10 @@
         </div>
         <div class="channel-action">
           <button v-if="isChannelSaved" @click="removeChannel" class="btn-outline">
-            즐겨찾기 취소
+            구독 취소
           </button>
           <button v-else @click="saveChannel" class="btn-primary">
-            즐겨찾기 추가
+            구독
           </button>
         </div>
       </div>
@@ -126,29 +126,86 @@ const decodedVideos = computed(() => {
 const formatNumber = num => new Intl.NumberFormat('ko-KR').format(num || 0)
 const formatDate = dateStr => new Date(dateStr).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
 
-const checkIfChannelSaved = () => {
-  const saved = JSON.parse(localStorage.getItem('favoriteChannels') || '[]')
-  isChannelSaved.value = saved.some(c => c.id === channelId.value)
-}
-
-const saveChannel = () => {
-  const saved = JSON.parse(localStorage.getItem('favoriteChannels') || '[]')
-  if (!saved.some(c => c.id === channelId.value)) {
-    saved.push({
-      id: channelId.value,
-      title: channelDetail.value.snippet.title,
-      description: channelDetail.value.snippet.description
-    })
-    localStorage.setItem('favoriteChannels', JSON.stringify(saved))
+const checkIfChannelSaved = async () => {
+  // 로그인하지 않은 사용자는 구독 상태 확인 불가
+  if (!youtubeStore.isAuthenticated()) {
+    isChannelSaved.value = false
+    return
   }
-  isChannelSaved.value = true
+
+  try {
+    // 서버에서 구독 채널 목록 가져오기
+    await youtubeStore.fetchChannelSubscriptions()
+    
+    // 현재 채널이 구독 목록에 있는지 확인
+    isChannelSaved.value = youtubeStore.favoriteChannels.some(
+      subscription => subscription.channel.channel_id === channelId.value
+    )
+    
+    console.log('구독 상태 확인 완료:', isChannelSaved.value)
+  } catch (error) {
+    console.error('구독 상태 확인 중 오류:', error)
+    isChannelSaved.value = false
+  }
 }
 
-const removeChannel = () => {
-  let saved = JSON.parse(localStorage.getItem('favoriteChannels') || '[]')
-  saved = saved.filter(c => c.id !== channelId.value)
-  localStorage.setItem('favoriteChannels', JSON.stringify(saved))
-  isChannelSaved.value = false
+const saveChannel = async () => {
+  if (!youtubeStore.isAuthenticated()) {
+    alert('로그인이 필요한 기능입니다.')
+    return
+  }
+
+  if (!channelDetail.value) {
+    console.error('채널 정보가 없어 구독할 수 없습니다.')
+    return
+  }
+
+  try {
+    const channelData = {
+      id: channelId.value,
+      snippet: {
+        title: channelDetail.value.snippet.title,
+        description: channelDetail.value.snippet.description || ''
+      }
+    }
+
+    const success = await youtubeStore.subscribeChannel(channelData)
+    if (success) {
+      isChannelSaved.value = true
+      console.log('채널 구독 성공')
+    } else {
+      console.error('채널 구독 실패')
+    }
+  } catch (error) {
+    console.error('채널 구독 중 오류:', error)
+  }
+}
+
+const removeChannel = async () => {
+  if (!youtubeStore.isAuthenticated()) {
+    alert('로그인이 필요한 기능입니다.')
+    return
+  }
+
+  try {
+    // 현재 구독 목록에서 해당 채널 찾기
+    await youtubeStore.fetchChannelSubscriptions()
+    const subscription = youtubeStore.favoriteChannels.find(
+      sub => sub.channel.channel_id === channelId.value
+    )
+
+    if (subscription) {
+      const success = await youtubeStore.unsubscribeChannel(subscription.id)
+      if (success) {
+        isChannelSaved.value = false
+        console.log('채널 구독 취소 성공')
+      } else {
+        console.error('채널 구독 취소 실패')
+      }
+    }
+  } catch (error) {
+    console.error('채널 구독 취소 중 오류:', error)
+  }
 }
 
 const goToVideoDetail = (video) => {
@@ -166,7 +223,7 @@ const loadChannelData = async () => {
   try {
     error.value = null
     await youtubeStore.getChannelDetails(channelId.value)
-    checkIfChannelSaved()
+    await checkIfChannelSaved()
   } catch (err) {
     error.value = '채널 정보를 로드하는 중 오류가 발생했습니다.'
   }
