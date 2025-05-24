@@ -143,7 +143,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../stores/authStore'
 import axios from 'axios'
 import {
   Chart as ChartJS,
