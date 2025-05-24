@@ -156,38 +156,57 @@ def google_callback(request):
         if not access_token:
             return Response({'error': '액세스 토큰을 받지 못했습니다.'}, status=400)
 
-        email, name = get_user_info(access_token)
-        if not email or not name:
+        email, given_name, family_name = get_user_info(access_token)
+        if not email:
             return Response({'error': '사용자 정보를 가져오지 못했습니다.'}, status=400)
+
+        # 이름 정보가 없는 경우 기본값 설정
+        if not given_name:
+            given_name = "사용자"
+        if not family_name:
+            family_name = ""
 
         # 사용자 생성 또는 업데이트
         try:
-            user, created = User.objects.get_or_create(
-                email=email,
-                defaults={
-                    'username': email,
-                    'first_name': name,
-                    'is_active': True,
-                    'password': User.objects.make_random_password()  # 랜덤 비밀번호 설정
-                }
-            )
-
-            if not created:
+            # 기존 사용자 찾기 (중복이 있을 경우 첫 번째 사용자 사용)
+            user = User.objects.filter(email=email).first()
+            
+            if user:
                 # 기존 사용자의 경우 이름 업데이트
-                user.first_name = name
+                user.first_name = given_name
+                user.last_name = family_name
                 user.is_active = True  # 계정 활성화 상태 유지
                 user.save()
+                created = False
+            else:
+                # 새 사용자 생성
+                user = User.objects.create_user(
+                    username=email,
+                    email=email,
+                    first_name=given_name,
+                    last_name=family_name,
+                    is_active=True,
+                    password=User.objects.make_random_password()  # 랜덤 비밀번호 설정
+                )
+                created = True
 
             # JWT 토큰 생성
             refresh = RefreshToken.for_user(user)
             
+            # 환영 메시지 생성 (성이 있는 경우만 조합)
+            if user.last_name and user.last_name.strip():
+                welcome_message = f'{user.last_name}{user.first_name}님 환영합니다!'
+            else:
+                welcome_message = f'{user.first_name}님 환영합니다!'
+            
             return Response({
-                'message': f'{user.first_name}님 환영합니다!',
+                'message': welcome_message,
                 'user': {
                     'id': user.id,
                     'username': user.username,
                     'email': user.email,
                     'first_name': user.first_name,
+                    'last_name': user.last_name,
                     'age': getattr(user, 'age', None),
                     'current_assets': getattr(user, 'current_assets', None),
                     'salary': getattr(user, 'salary', None),
@@ -225,7 +244,10 @@ def get_user_info(access_token):
     )
     userinfo = userinfo_response.json()
     email = userinfo.get('email')
-    name = userinfo.get('name')
-    if not email or not name:
+    given_name = userinfo.get('given_name')  # 이름 (first name)
+    family_name = userinfo.get('family_name')  # 성 (last name)
+    
+    if not email:
         raise ValueError('Failed to get user info from Google')
-    return email, name
+    
+    return email, given_name, family_name
