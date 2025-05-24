@@ -2,63 +2,58 @@
   <div class="container">
     <!-- 뒤로가기 -->
     <div class="back-link mb-3" @click="goBack">← 뒤로가기</div>
-    
+
     <!-- 로딩 중 -->
     <div v-if="loading" class="loading-state">
       <p>영상 정보를 불러오는 중입니다...</p>
     </div>
-    
+
     <!-- 에러 발생 -->
     <div v-else-if="error" class="error-state">
       <p>{{ error }}</p>
     </div>
-    
+
     <!-- video 데이터 없음 -->
     <div v-else-if="!video" class="error-state">
       <p>영상 정보를 찾을 수 없습니다.</p>
     </div>
-    
+
     <!-- 상세 정보 -->
     <div v-else class="video-detail">
       <!-- 제목 & 업로드 날짜 -->
       <div class="video-header">
         <h1 class="video-title">{{ video.snippet.title }}</h1>
-        <p class="video-date">
-          업로드: {{ formatDate(video.snippet.publishedAt) }}
-        </p>
+        <p class="video-date">업로드: {{ formatDate(video.snippet.publishedAt) }}</p>
       </div>
-      
+
       <!-- YouTube iframe -->
       <div class="video-player-container">
-        <iframe 
-          width="100%" 
-          height="500" 
-          :src="`https://www.youtube.com/embed/${videoId}`" 
+        <iframe
+          width="100%"
+          height="500"
+          :src="`https://www.youtube.com/embed/${videoId}`"
           frameborder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowfullscreen
         ></iframe>
       </div>
-      
+
       <div class="video-actions">
         <!-- 채널 정보 -->
         <div class="channel-info">
-          <img 
+          <img
             v-if="channelThumbnails && channelThumbnails.default && channelThumbnails.default.url"
             :src="channelThumbnails.default.url"
             alt="채널 프로필"
             class="channel-avatar"
-            width="40" 
+            width="40"
             height="40"
             @error="onProfileImageError"
-          >
-          <div 
-            v-else
-            class="channel-placeholder"
-          >
+          />
+          <div v-else class="channel-placeholder">
             {{ getInitial(video.snippet.channelTitle) }}
           </div>
-          
+
           <div class="channel-details">
             <div class="channel-name">{{ video.snippet.channelTitle }}</div>
             <div v-if="channelStats" class="channel-stats">
@@ -67,38 +62,18 @@
           </div>
 
           <!-- 채널 저장/취소 버튼 -->
-          <button 
-            v-if="isChannelSaved"
-            @click="removeChannel"
-            class="btn btn-outline"
-          >
-            채널 저장 취소
+          <button v-if="isChannelSaved" @click="removeChannel" class="btn btn-outline">
+            구독 취소
           </button>
-          <button 
-            v-else
-            @click="saveChannel"
-            class="btn btn-outline"
-          >
-            채널 저장
+          <button v-else @click="saveChannel" class="btn btn-outline">
+            구독
           </button>
         </div>
 
         <!-- 동영상 저장 버튼 -->
         <div class="video-save">
-          <button 
-            v-if="isVideoSaved" 
-            @click="removeVideo" 
-            class="btn btn-danger"
-          >
-            저장 취소
-          </button>
-          <button 
-            v-else 
-            @click="saveVideo" 
-            class="btn btn-primary"
-          >
-            나중에 보기
-          </button>
+          <button v-if="isVideoSaved" @click="removeVideo" class="btn btn-danger">저장 취소</button>
+          <button v-else @click="saveVideo" class="btn btn-primary">나중에 보기</button>
         </div>
       </div>
 
@@ -118,20 +93,23 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useYoutubeStore } from '../stores/youtubeStore'
 
-const route        = useRoute()
-const router       = useRouter()
+const route = useRoute()
+const router = useRouter()
 const youtubeStore = useYoutubeStore()
 
 // reactive state
-const videoId      = computed(() => route.params.id)
-const video        = ref(null)
-const loading      = computed(() => youtubeStore.loading)
-const error        = computed(() => youtubeStore.error)
+const videoId = computed(() => route.params.id)
+const video = ref(null)
+const loading = computed(() => youtubeStore.loading)
+const error = computed(() => youtubeStore.error)
 const isVideoSaved = ref(false)
 const gapiLoaded = ref(false)
 const channelThumbnails = ref(null)
 const channelStats = ref(null)
 const defaultProfileImage = 'https://via.placeholder.com/40x40?text=Ch'
+
+// 채널 저장 & 삭제 로직
+const isChannelSaved = ref(false)
 
 // 채널명 첫 글자 가져오기
 function getInitial(title) {
@@ -181,34 +159,68 @@ const initGapi = async () => {
 }
 
 // 저장 여부 체크
-function checkIfVideoSaved() {
-  const saved = JSON.parse(localStorage.getItem('savedVideos') || '[]')
-  isVideoSaved.value = saved.some(v => v.id.videoId === videoId.value)
-  console.log(videoId.value)
-  // console.log(v)
+async function checkIfVideoSaved() {
+  const token = localStorage.getItem('access_token')
+  if (!token) {
+    isVideoSaved.value = false
+    console.log('❌ checkIfVideoSaved: 토큰 없음')
+    return
+  }
+  
+  try {
+    await youtubeStore.fetchSavedVideos()
+    isVideoSaved.value = youtubeStore.savedVideos.some(savedVideo => 
+      savedVideo.video.video_id === videoId.value
+    )
+    console.log('✅ checkIfVideoSaved 성공:', isVideoSaved.value)
+  } catch (error) {
+    console.error('저장된 동영상 확인 오류:', error)
+    isVideoSaved.value = false
+  }
 }
 
 // 저장
-function saveVideo() {
-  const saved = JSON.parse(localStorage.getItem('savedVideos') || '[]')
-  saved.push({
-    id: { videoId: videoId.value },
-    snippet: { ...video.value.snippet }
-  })
-  localStorage.setItem('savedVideos', JSON.stringify(saved))
-  isVideoSaved.value = true
+async function saveVideo() {
+  if (!video.value) {
+    console.error('비디오 정보가 없어 저장할 수 없습니다.')
+    return
+  }
+
+  const videoData = {
+    id: videoId.value,
+    snippet: video.value.snippet
+  }
+
+  const success = await youtubeStore.saveVideo(videoData)
+  if (success) {
+    isVideoSaved.value = true
+    console.log('동영상 저장 성공')
+  } else {
+    console.error('동영상 저장 실패')
+  }
 }
 
 // 삭제
-function removeVideo() {
-  let saved = JSON.parse(localStorage.getItem('savedVideos') || '[]')
-  saved = saved.filter(v => v.id.videoId !== videoId.value)
-  localStorage.setItem('savedVideos', JSON.stringify(saved))
-  isVideoSaved.value = false
+async function removeVideo() {
+  try {
+    await youtubeStore.fetchSavedVideos()
+    const savedVideo = youtubeStore.savedVideos.find(sv => 
+      sv.video.video_id === videoId.value
+    )
+    
+    if (savedVideo) {
+      const success = await youtubeStore.deleteSavedVideo(savedVideo.id)
+      if (success) {
+        isVideoSaved.value = false
+        console.log('동영상 삭제 성공')
+      } else {
+        console.error('동영상 삭제 실패')
+      }
+    }
+  } catch (error) {
+    console.error('동영상 삭제 오류:', error)
+  }
 }
-
-// 채널 저장 & 삭제 로직
-const isChannelSaved = ref(false)
 
 // 비디오 정보에서 채널 ID 추출 함수
 function getChannelIdFromVideo() {
@@ -329,10 +341,16 @@ async function getChannelInfo() {
   }
 }
 
-function checkIfChannelSaved() {
+async function checkIfChannelSaved() {
+  const token = localStorage.getItem('access_token')
+  if (!token) {
+    isChannelSaved.value = false
+    console.log('❌ checkIfChannelSaved: 토큰 없음')
+    return
+  }
+  
   try {
     const channelId = getChannelIdFromVideo()
-    
     if (!channelId) {
       console.log('비디오에서 채널 ID를 찾을 수 없음, 저장 상태 확인 불가')
       isChannelSaved.value = false
@@ -341,18 +359,17 @@ function checkIfChannelSaved() {
     
     console.log('현재 채널 ID:', channelId)
     
-    // localStorage에서 저장된 채널 목록 가져오기
-    const saved = JSON.parse(localStorage.getItem('favoriteChannels') || '[]')
-    console.log('저장된 채널 수:', saved.length)
+    // DB에서 구독 채널 목록 가져오기
+    await youtubeStore.fetchChannelSubscriptions()
     
-    // 현재 채널이 저장되어 있는지 확인
-    const isSaved = saved.some(channel => channel.id === channelId)
-    console.log('현재 채널 저장 여부:', isSaved)
+    // 현재 채널이 구독되어 있는지 확인
+    const isSaved = youtubeStore.favoriteChannels.some(subscription => subscription.channel.channel_id === channelId)
+    console.log('현재 채널 구독 여부:', isSaved)
     
     // 상태 업데이트
     isChannelSaved.value = isSaved
   } catch (error) {
-    console.error('채널 저장 상태 확인 중 오류:', error)
+    console.error('채널 구독 상태 확인 중 오류:', error)
     isChannelSaved.value = false
   }
 }
@@ -385,45 +402,21 @@ async function saveChannel() {
     }
     
     // 3. 이제 채널 ID가 있으므로 저장 진행
-    const savedRaw = localStorage.getItem('favoriteChannels')
-    const saved = savedRaw ? JSON.parse(savedRaw) : []
-    
-    // 디버깅 정보
-    console.log('=== 채널 저장 시작 ===')
-    console.log('저장 전 채널 수:', saved.length)
-    console.log('저장할 채널 ID:', channelId)
-    console.log('저장할 채널 제목:', channelTitle)
-    
-    // 이미 저장된 채널인지 확인
-    const alreadyExists = saved.some(channel => channel.id === channelId)
-    console.log('이미 저장된 채널?', alreadyExists)
-    
-    if (!alreadyExists) {
-      // YouTube Data API 스펙에 따라 필요한 채널 정보 저장
-      const newChannel = {
-        id: channelId,
+    const channelData = {
+      id: channelId,
+      snippet: {
         title: channelTitle,
-        description: channelDescription,
-        publishedAt: publishedAt,
-        savedAt: new Date().toISOString(), // 저장 시간 기록
-        thumbnails: channelThumbnails.value, // 채널 썸네일 정보 저장
-        statistics: channelStats.value // 구독자 수 등 통계 정보 저장
+        description: channelDescription
       }
-      
-      // 새 채널 추가
-      saved.push(newChannel)
-      
-      // localStorage에 저장
-      localStorage.setItem('favoriteChannels', JSON.stringify(saved))
-      console.log('채널 저장 완료. 저장 후 채널 수:', saved.length)
-      console.log('저장된 채널 목록:', saved.map(c => c.title).join(', '))
-    } else {
-      console.log('이미 저장된 채널입니다')
     }
-    
-    // 상태 업데이트
-    isChannelSaved.value = true
-    console.log('=== 채널 저장 완료 ===')
+
+    const success = await youtubeStore.subscribeChannel(channelData)
+    if (success) {
+      isChannelSaved.value = true
+      console.log('채널 저장 성공')
+    } else {
+      console.error('채널 저장 실패')
+    }
   } catch (error) {
     console.error('채널 저장 중 오류 발생:', error)
   }
@@ -448,20 +441,17 @@ async function removeChannel() {
     console.log('=== 채널 삭제 시작 ===')
     console.log('삭제할 채널 ID:', channelId)
     
-    // localStorage에서 채널 목록 가져오기
-    let saved = JSON.parse(localStorage.getItem('favoriteChannels') || '[]')
-    console.log('삭제 전 채널 수:', saved.length)
+    // 현재 구독 목록에서 해당 채널 찾기
+    await youtubeStore.fetchChannelSubscriptions()
+    const subscription = youtubeStore.favoriteChannels.find(sub => sub.channel.channel_id === channelId)
     
-    // 해당 채널 ID를 제외한 나머지만 필터링
-    saved = saved.filter(c => c.id !== channelId)
-    console.log('삭제 후 채널 수:', saved.length)
-    
-    // 수정된 목록을 localStorage에 저장
-    localStorage.setItem('favoriteChannels', JSON.stringify(saved))
-    
-    // 상태 업데이트
-    isChannelSaved.value = false
-    console.log('=== 채널 삭제 완료 ===')
+    if (subscription) {
+      const success = await youtubeStore.unsubscribeChannel(subscription.id)
+      if (success) {
+        isChannelSaved.value = false
+        console.log('=== 채널 삭제 완료 ===')
+      }
+    }
   } catch (error) {
     console.error('채널 삭제 중 오류 발생:', error)
   }
@@ -595,7 +585,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap");
 
 .container {
   padding: 32px 24px;
@@ -604,7 +594,7 @@ onMounted(async () => {
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
-  font-family: 'Be Vietnam Pro', sans-serif;
+  font-family: "Be Vietnam Pro", sans-serif;
   color: #1f2937;
   min-height: 100vh;
 }

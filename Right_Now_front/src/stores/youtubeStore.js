@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useAuthStore } from './authStore'
 
 export const useYoutubeStore = defineStore('youtube', {
   state: () => ({
@@ -6,18 +7,335 @@ export const useYoutubeStore = defineStore('youtube', {
     videoDetail: null,
     channelDetail: null,
     channelVideos: [],
-    decodedVideo: null,  // 디코딩된 비디오 데이터 저장용
+    decodedVideo: null,
+    savedVideos: [],
+    favoriteChannels: [],
     loading: false,
     error: null,
-    // Vite에서는 환경변수를 import.meta.env를 통해 접근합니다
-    // 없을 경우 기본값 설정 (실제 유튜브 API 키로 교체 필요)
     API_KEY: import.meta.env.VITE_YOUTUBE_API_KEY,
-    // Google API 클라이언트 로드 상태
     gapiLoaded: false,
     gapiInitialized: false,
+    keywordSearchResults: [], // 홈페이지 키워드 검색 결과
   }),
   
   actions: {
+    // API 기본 설정
+    getApiHeaders() {
+      const authStore = useAuthStore()
+      const token = authStore.accessToken || localStorage.getItem('access_token')
+      console.log('🔧 API 헤더 생성:', {
+        token: token ? `${token.substring(0, 10)}...` : 'null'
+      })
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      }
+    },
+
+    // 로그인 상태 확인
+    isAuthenticated() {
+      const authStore = useAuthStore()
+      const token = authStore.accessToken || localStorage.getItem('access_token')
+      console.log('🔍 인증 상태 확인:', {
+        storeToken: !!authStore.accessToken,
+        localToken: !!localStorage.getItem('access_token'),
+        user: !!authStore.user,
+        isAuthenticated: !!token
+      })
+      return !!token
+    },
+
+    // 나중에 볼 동영상 목록 가져오기
+    async fetchSavedVideos() {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 저장된 동영상 목록 요청 건너뜀')
+        return
+      }
+
+      this.loading = true
+      try {
+        const response = await fetch('http://localhost:8000/content/saved-videos/', {
+          headers: this.getApiHeaders()
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          this.savedVideos = data
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          throw new Error('저장된 동영상을 불러올 수 없습니다.')
+        }
+      } catch (error) {
+        console.error('저장된 동영상 로딩 오류:', error)
+        this.error = error.message
+      } finally {
+        this.loading = false
+      }
+    },
+
+    // 동영상 저장하기
+    async saveVideo(videoData) {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 동영상 저장 불가')
+        return false
+      }
+
+      try {
+        const response = await fetch('http://localhost:8000/content/saved-videos/', {
+          method: 'POST',
+          headers: this.getApiHeaders(),
+          body: JSON.stringify({
+            video_id: videoData.id,
+            channel_id: videoData.snippet.channelId,
+            title: videoData.snippet.title,
+            published_at: videoData.snippet.publishedAt,
+            channel_name: videoData.snippet.channelTitle,
+            channel_description: videoData.snippet.description || ''
+          })
+        })
+        
+        if (response.ok) {
+          await this.fetchSavedVideos() // 목록 새로고침
+          return true
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          const errorData = await response.json()
+          throw new Error(errorData.error || '동영상 저장에 실패했습니다.')
+        }
+      } catch (error) {
+        console.error('동영상 저장 오류:', error)
+        this.error = error.message
+        return false
+      }
+    },
+
+    // 저장된 동영상 삭제
+    async deleteSavedVideo(videoId) {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 동영상 삭제 불가')
+        return false
+      }
+
+      try {
+        const response = await fetch(`http://localhost:8000/content/saved-videos/${videoId}/`, {
+          method: 'DELETE',
+          headers: this.getApiHeaders()
+        })
+        
+        if (response.ok) {
+          await this.fetchSavedVideos() // 목록 새로고침
+          return true
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          throw new Error('동영상 삭제에 실패했습니다.')
+        }
+      } catch (error) {
+        console.error('동영상 삭제 오류:', error)
+        this.error = error.message
+        return false
+      }
+    },
+
+    // 채널 구독 목록 가져오기
+    async fetchChannelSubscriptions() {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 구독 채널 목록 요청 건너뜀')
+        return
+      }
+
+      this.loading = true
+      try {
+        const response = await fetch('http://localhost:8000/content/channel-subscriptions/', {
+          headers: this.getApiHeaders()
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          this.favoriteChannels = data
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          throw new Error('구독 채널을 불러올 수 없습니다.')
+        }
+      } catch (error) {
+        console.error('구독 채널 로딩 오류:', error)
+        this.error = error.message
+      } finally {
+        this.loading = false
+      }
+    },
+
+    // 채널 구독하기
+    async subscribeChannel(channelData) {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 채널 구독 불가')
+        return false
+      }
+
+      try {
+        // 채널 썸네일 정보 가져오기
+        let thumbnailUrl = null
+        if (channelData.snippet?.thumbnails) {
+          thumbnailUrl = channelData.snippet.thumbnails.default?.url || 
+                        channelData.snippet.thumbnails.medium?.url || 
+                        channelData.snippet.thumbnails.high?.url
+        }
+
+        // 썸네일이 없다면 YouTube API로 가져오기 시도
+        if (!thumbnailUrl && channelData.id) {
+          try {
+            const response = await fetch(
+              `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelData.id}&key=${this.API_KEY}`
+            )
+            
+            if (response.ok) {
+              const data = await response.json()
+              if (data.items && data.items.length > 0) {
+                const channelInfo = data.items[0]
+                thumbnailUrl = channelInfo.snippet.thumbnails.default?.url || 
+                              channelInfo.snippet.thumbnails.medium?.url || 
+                              channelInfo.snippet.thumbnails.high?.url
+              }
+            }
+          } catch (apiError) {
+            console.warn('채널 썸네일 가져오기 실패:', apiError)
+          }
+        }
+
+        const response = await fetch('http://localhost:8000/content/channel-subscriptions/', {
+          method: 'POST',
+          headers: this.getApiHeaders(),
+          body: JSON.stringify({
+            channel_id: channelData.id,
+            channel_name: channelData.snippet.title,
+            channel_description: channelData.snippet.description || '',
+            thumbnail_url: thumbnailUrl || null
+          })
+        })
+        
+        if (response.ok) {
+          await this.fetchChannelSubscriptions() // 목록 새로고침
+          return true
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          const errorData = await response.json()
+          throw new Error(errorData.error || '채널 구독에 실패했습니다.')
+        }
+      } catch (error) {
+        console.error('채널 구독 오류:', error)
+        this.error = error.message
+        return false
+      }
+    },
+
+    // 채널 구독 취소
+    async unsubscribeChannel(subscriptionId) {
+      if (!this.isAuthenticated()) {
+        console.log('인증되지 않은 사용자 - 채널 구독 취소 불가')
+        return false
+      }
+
+      try {
+        const response = await fetch(`http://localhost:8000/content/channel-subscriptions/${subscriptionId}/`, {
+          method: 'DELETE',
+          headers: this.getApiHeaders()
+        })
+        
+        if (response.ok) {
+          await this.fetchChannelSubscriptions() // 목록 새로고침
+          return true
+        } else if (response.status === 401) {
+          throw new Error('로그인이 필요합니다.')
+        } else {
+          throw new Error('채널 구독 취소에 실패했습니다.')
+        }
+      } catch (error) {
+        console.error('채널 구독 취소 오류:', error)
+        this.error = error.message
+        return false
+      }
+    },
+
+    // 키워드로 YouTube 영상 검색 (프론트엔드에서 직접 Google API 호출)
+    async searchVideosByKeyword(keyword) {
+      this.loading = true
+      this.error = null
+      
+      try {
+        // API 키 체크
+        if (!this.API_KEY) {
+          throw new Error('YouTube API 키가 설정되지 않았습니다.')
+        }
+        
+        // 1. 검색 API 호출
+        const searchResponse = await fetch(
+          `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(keyword)}&type=video&key=${this.API_KEY}`
+        )
+        
+        if (!searchResponse.ok) {
+          const errorData = await searchResponse.json()
+          if (errorData.error) {
+            throw new Error(`YouTube API 오류: ${errorData.error.message}`)
+          }
+          throw new Error('YouTube 검색 API 요청 실패')
+        }
+        
+        const searchData = await searchResponse.json()
+        
+        // 검색된 비디오 ID 목록 추출
+        const videoIds = searchData.items
+          .filter(item => item.id.kind === 'youtube#video')
+          .map(item => item.id.videoId)
+          .join(',')
+          
+        if (!videoIds.length) {
+          this.keywordSearchResults = []
+          return []
+        }
+        
+        // 2. 비디오 상세 정보 API 호출
+        const detailsResponse = await fetch(
+          `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoIds}&key=${this.API_KEY}`
+        )
+        
+        if (!detailsResponse.ok) {
+          const errorData = await detailsResponse.json()
+          if (errorData.error) {
+            throw new Error(`YouTube API 오류: ${errorData.error.message}`)
+          }
+          throw new Error('YouTube 비디오 상세 API 요청 실패')
+        }
+        
+        const detailsData = await detailsResponse.json()
+        
+        // 상세 정보가 포함된 결과 매핑
+        this.keywordSearchResults = detailsData.items.map(item => ({
+          id: { videoId: item.id },
+          snippet: {
+            title: item.snippet.title,
+            description: item.snippet.description,
+            channelTitle: item.snippet.channelTitle,
+            channelId: item.snippet.channelId,
+            publishedAt: item.snippet.publishedAt,
+            thumbnails: item.snippet.thumbnails
+          }
+        }))
+        
+        return this.keywordSearchResults
+      } catch (error) {
+        console.error('YouTube 키워드 검색 오류:', error)
+        this.error = error.message
+        this.keywordSearchResults = []
+        return []
+      } finally {
+        this.loading = false
+      }
+    },
+
     // Google API 클라이언트 로드
     loadGapiClient() {
       if (window.gapi && this.gapiLoaded) {
@@ -164,9 +482,6 @@ export const useYoutubeStore = defineStore('youtube', {
             thumbnails: item.snippet.thumbnails
           }
         }))
-        
-        // 검색 결과 로컬 스토리지에 저장
-        localStorage.setItem('searchResults', JSON.stringify(this.searchResults))
         
         console.log('검색 결과:', this.searchResults)
       } catch (error) {
