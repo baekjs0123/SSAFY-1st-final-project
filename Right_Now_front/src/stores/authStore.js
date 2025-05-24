@@ -49,11 +49,15 @@ export const useAuthStore = defineStore('auth', () => {
       setAuthHeaders(accessToken.value)
       const response = await api.get('/accounts/profile/')
       user.value = response.data
+      console.log('토큰 검증 성공:', response.data)
       return true
     } catch (error) {
-      console.error('토큰 검증 실패:', error)
-      // 토큰이 유효하지 않으면 제거
-      clearTokens()
+      console.error('토큰 검증 실패:', error.response?.status, error.response?.data || error.message)
+      // 네트워크 오류가 아닌 인증 오류인 경우에만 토큰 제거
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        console.log('인증 토큰이 유효하지 않음. 토큰을 제거합니다.')
+        clearTokens()
+      }
       return false
     }
   }
@@ -247,13 +251,20 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 인증 상태 초기화
   const initializeAuth = async () => {
-    if (accessToken.value) {
-      const isValid = await validateTokenAndRestoreUser()
-      if (!isValid) {
-        clearTokens()
+    try {
+      if (accessToken.value) {
+        const isValid = await validateTokenAndRestoreUser()
+        if (!isValid) {
+          clearTokens()
+        }
       }
+    } catch (error) {
+      console.error('인증 초기화 중 오류 발생:', error)
+      // 오류 발생 시 토큰 정리
+      clearTokens()
+    } finally {
+      isInitialized.value = true
     }
-    isInitialized.value = true
   }
 
   return {
