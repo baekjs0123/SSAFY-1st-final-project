@@ -14,6 +14,9 @@ import RegisterView from '../views/RegisterView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
 import GoogleCallbackView from '../views/GoogleCallbackView.vue'
+import BoardListView from '../views/BoardListView.vue'
+import BoardDetailView from '../views/BoardDetailView.vue'
+import BoardFormView from '../views/BoardFormView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -92,6 +95,26 @@ const router = createRouter({
       path: '/accounts/google/callback',
       name: 'google-callback',
       component: GoogleCallbackView
+    },
+    {
+      path: '/board',
+      name: 'BoardList',
+      component: BoardListView
+    },
+    {
+      path: '/board/create',
+      name: 'BoardCreate',
+      component: BoardFormView
+    },
+    {
+      path: '/board/edit/:id',
+      name: 'BoardEdit',
+      component: BoardFormView
+    },
+    {
+      path: '/board/:id',
+      name: 'BoardDetail',
+      component: BoardDetailView
     }
   ],
 })

@@ -17,9 +17,21 @@ class DepositOptionsInline(admin.TabularInline):
 @admin.register(DepositProducts)
 class DepositProductsAdmin(admin.ModelAdmin):
     """예금 상품 Admin"""
-    list_display = ('fin_prdt_cd', 'kor_co_nm', 'fin_prdt_nm', 'join_deny')
-    list_filter = ('kor_co_nm', 'join_deny')
-    search_fields = ('fin_prdt_cd', 'fin_prdt_nm', 'kor_co_nm')
+    list_display = (
+        'fin_prdt_cd', 
+        'kor_co_nm', 
+        'fin_prdt_nm', 
+        'join_deny'
+    )
+    list_filter = (
+        'kor_co_nm', 
+        'join_deny'
+    )
+    search_fields = (
+        'fin_prdt_cd', 
+        'fin_prdt_nm', 
+        'kor_co_nm'
+    )
     readonly_fields = ('fin_prdt_cd',)
     inlines = [DepositOptionsInline]
     
@@ -39,11 +51,32 @@ class DepositProductsAdmin(admin.ModelAdmin):
 @admin.register(DepositOptions)
 class DepositOptionsAdmin(admin.ModelAdmin):
     """예금 옵션 Admin"""
-    list_display = ('get_product_display', 'fin_prdt_cd', 'intr_rate_type_nm', 'intr_rate', 'intr_rate2', 'save_trm')
-    list_filter = ('intr_rate_type_nm', 'save_trm', 'product__kor_co_nm')
-    search_fields = ('fin_prdt_cd', 'product__fin_prdt_nm', 'product__kor_co_nm')
-    list_editable = ('intr_rate', 'intr_rate2')  # 금리를 목록에서 바로 수정 가능
-    ordering = ('product__kor_co_nm', 'save_trm')
+    list_display = (
+        'get_product_display', 
+        'fin_prdt_cd', 
+        'intr_rate_type_nm', 
+        'intr_rate', 
+        'intr_rate2', 
+        'save_trm'
+    )
+    list_filter = (
+        'intr_rate_type_nm', 
+        'save_trm', 
+        'product__kor_co_nm'
+    )
+    search_fields = (
+        'fin_prdt_cd', 
+        'product__fin_prdt_nm', 
+        'product__kor_co_nm'
+    )
+    list_editable = (
+        'intr_rate', 
+        'intr_rate2'
+    )  # 금리를 목록에서 바로 수정 가능
+    ordering = (
+        'product__kor_co_nm', 
+        'save_trm'
+    )
     
     def get_product_display(self, obj):
         """상품명을 더 명확하게 표시"""
@@ -77,9 +110,21 @@ class SavingOptionsInline(admin.TabularInline):
 @admin.register(SavingProducts)
 class SavingProductsAdmin(admin.ModelAdmin):
     """적금 상품 Admin"""
-    list_display = ('fin_prdt_cd', 'kor_co_nm', 'fin_prdt_nm', 'join_deny')
-    list_filter = ('kor_co_nm', 'join_deny')
-    search_fields = ('fin_prdt_cd', 'fin_prdt_nm', 'kor_co_nm')
+    list_display = (
+        'fin_prdt_cd', 
+        'kor_co_nm', 
+        'fin_prdt_nm', 
+        'join_deny'
+    )
+    list_filter = (
+        'kor_co_nm', 
+        'join_deny'
+    )
+    search_fields = (
+        'fin_prdt_cd', 
+        'fin_prdt_nm', 
+        'kor_co_nm'
+    )
     readonly_fields = ('fin_prdt_cd',)
     inlines = [SavingOptionsInline]
     
@@ -99,11 +144,34 @@ class SavingProductsAdmin(admin.ModelAdmin):
 @admin.register(SavingOptions)
 class SavingOptionsAdmin(admin.ModelAdmin):
     """적금 옵션 Admin"""
-    list_display = ('get_product_display', 'fin_prdt_cd', 'intr_rate_type_nm', 'intr_rate', 'intr_rate2', 'save_trm', 'rsrv_type_nm')
-    list_filter = ('intr_rate_type_nm', 'save_trm', 'rsrv_type_nm', 'product__kor_co_nm')
-    search_fields = ('fin_prdt_cd', 'product__fin_prdt_nm', 'product__kor_co_nm')
-    list_editable = ('intr_rate', 'intr_rate2')  # 금리를 목록에서 바로 수정 가능
-    ordering = ('product__kor_co_nm', 'save_trm')
+    list_display = (
+        'get_product_display', 
+        'fin_prdt_cd', 
+        'intr_rate_type_nm', 
+        'intr_rate', 
+        'intr_rate2', 
+        'save_trm', 
+        'rsrv_type_nm'
+    )
+    list_filter = (
+        'intr_rate_type_nm', 
+        'save_trm', 
+        'rsrv_type_nm', 
+        'product__kor_co_nm'
+    )
+    search_fields = (
+        'fin_prdt_cd', 
+        'product__fin_prdt_nm', 
+        'product__kor_co_nm'
+    )
+    list_editable = (
+        'intr_rate', 
+        'intr_rate2'
+    )  # 금리를 목록에서 바로 수정 가능
+    ordering = (
+        'product__kor_co_nm', 
+        'save_trm'
+    )
     
     def get_product_display(self, obj):
         """상품명을 더 명확하게 표시"""
@@ -129,9 +197,28 @@ class SavingOptionsAdmin(admin.ModelAdmin):
 @admin.register(UserSubscription)
 class UserSubscriptionAdmin(admin.ModelAdmin):
     """사용자 가입 상품 Admin"""
-    list_display = ('user', 'product_type', 'product_name', 'bank_name', 'interest_rate', 'max_interest_rate', 'save_term', 'subscribed_at')
-    list_filter = ('product_type', 'bank_name', 'subscribed_at')
-    search_fields = ('user__username', 'user__email', 'product_name', 'bank_name', 'product_code')
+    list_display = (
+        'user', 
+        'product_type', 
+        'product_name', 
+        'bank_name', 
+        'interest_rate', 
+        'max_interest_rate', 
+        'save_term', 
+        'subscribed_at'
+    )
+    list_filter = (
+        'product_type', 
+        'bank_name', 
+        'subscribed_at'
+    )
+    search_fields = (
+        'user__username', 
+        'user__email', 
+        'product_name', 
+        'bank_name', 
+        'product_code'
+    )
     readonly_fields = ('subscribed_at',)
     date_hierarchy = 'subscribed_at'
     
