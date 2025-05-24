@@ -88,11 +88,26 @@ class BoardDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Board
         fields = [
-            'id', 'title', 'content', 'author', 'category', 'category_display',
-            'views', 'created_at', 'updated_at', 'comments', 'comments_count',
-            'can_edit', 'can_delete'
+            'id', 
+            'title', 
+            'content', 
+            'author', 
+            'category', 
+            'category_display',
+            'views', 
+            'created_at', 
+            'updated_at', 
+            'comments', 
+            'comments_count',
+            'can_edit', 
+            'can_delete'
         ]
-        read_only_fields = ['author', 'views', 'created_at', 'updated_at']
+        read_only_fields = [
+            'author', 
+            'views', 
+            'created_at', 
+            'updated_at'
+        ]
     
     def get_comments(self, obj):
         """최상위 댓글만 가져옴 (답글은 각 댓글의 replies 필드에서 처리)"""
@@ -123,7 +138,12 @@ class BoardCreateUpdateSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Board
-        fields = ['id', 'title', 'content', 'category']
+        fields = [
+            'id', 
+            'title', 
+            'content', 
+            'category'
+        ]
         read_only_fields = ['id']
     
     def validate_title(self, value):
