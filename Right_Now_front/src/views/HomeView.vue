@@ -143,7 +143,15 @@ export default {
         }
 
         const content = response.data.choices[0].message.content.trim()
-        const blacklist = ['예요', '이렇게요', '합니다', '것입니다', '알겠습니다', '감사합니다', '결과입니다']
+        const blacklist = [
+          '예요', 
+          '이렇게요', 
+          '합니다', 
+          '것입니다', 
+          '알겠습니다', 
+          '감사합니다', 
+          '결과입니다'
+        ]
         
         const keywords = content
           .split(',')
@@ -160,11 +168,26 @@ export default {
         console.error('❗금융 키워드 로딩 오류:', error)
         // 에러 발생 시 기본 키워드 사용 (순서 무작위)
         const defaultKeywords = [
-          '주식투자', '금리인상', '재테크', '부동산시장', 
-          '주택담보대출', '연금저축', '주식시장', '금융상품',
-          '채권투자', '예금이자', 'ETF투자', '주식분석',
-          '펀드투자', '주식매매', '투자전략', '자산관리',
-          '주식시세', '투자심리', '주식공부', '주식기초'
+          '주식투자', 
+          '금리인상', 
+          '재테크', 
+          '부동산시장', 
+          '주택담보대출', 
+          '연금저축', 
+          '주식시장', 
+          '금융상품',
+          '채권투자', 
+          '예금이자', 
+          'ETF투자', 
+          '주식분석',
+          '펀드투자', 
+          '주식매매', 
+          '투자전략', 
+          '자산관리',
+          '주식시세', 
+          '투자심리', 
+          '주식공부', 
+          '주식기초'
         ]
         financialKeywords.value = defaultKeywords.sort(() => Math.random() - 0.5)
       } finally {
