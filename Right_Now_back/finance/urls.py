@@ -10,5 +10,11 @@ urlpatterns = [
     path("deposit-product-options/<str:fin_prdt_cd>/", views.deposit_product_options),
     path("saving-product-options/<str:fin_prdt_cd>/", views.saving_product_options),
     path("commodity-prices/", views.commodity_prices),
+    
+    # 상품 가입 관련 API
+    path("subscribe/", views.subscribe_product, name="subscribe_product"),
+    path("unsubscribe/", views.unsubscribe_product, name="unsubscribe_product"),
+    path("user-subscriptions/", views.user_subscriptions, name="user_subscriptions"),
+    path("check-subscription/<str:product_type>/<str:product_code>/", views.check_subscription_status, name="check_subscription_status"),
 ]
 

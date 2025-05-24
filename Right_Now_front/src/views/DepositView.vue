@@ -138,6 +138,51 @@
             <h4>기타 유의사항</h4>
             <p>{{ selectedProduct.etc_note || '기타 유의사항 없음' }}</p>
           </div>
+          
+          <!-- 가입하기 버튼 섹션 -->
+          <div v-if="authStore.isAuthenticated" class="subscription-section">
+            <div class="subscription-options">
+              <h4>가입 기간 선택</h4>
+              <div class="term-options">
+                <button 
+                  v-for="option in selectedProduct.options" 
+                  :key="`term-${option.save_trm}`"
+                  @click="selectTerm(option)"
+                  :class="['term-btn', { active: selectedTerm?.save_trm === option.save_trm }]"
+                >
+                  {{ option.save_trm }}개월
+                  <br>
+                  <small>{{ option.intr_rate_type_nm || '단리형' }}</small>
+                  <br>
+                  <small>{{ option.intr_rate2 >= 0 ? option.intr_rate2 + '%' : (option.intr_rate >= 0 ? option.intr_rate + '%' : '-') }}</small>
+                </button>
+              </div>
+            </div>
+            
+            <div class="subscription-actions">
+              <button 
+                v-if="!isSubscribed"
+                @click="subscribeProduct"
+                :disabled="!selectedTerm || subscribing"
+                class="subscribe-btn"
+              >
+                {{ subscribing ? '가입 중...' : '가입하기' }}
+              </button>
+              <button 
+                v-else
+                @click="unsubscribeProduct"
+                :disabled="unsubscribing"
+                class="unsubscribe-btn"
+              >
+                {{ unsubscribing ? '취소 중...' : '가입 취소' }}
+              </button>
+            </div>
+          </div>
+          
+          <div v-else class="login-required">
+            <p>상품 가입을 위해서는 로그인이 필요합니다.</p>
+            <router-link to="/login" class="login-link">로그인하기</router-link>
+          </div>
         </div>
       </div>
     </div>
@@ -146,12 +191,18 @@
 
 <script>
 import { useFinanceStore } from '@/stores/financeStore';
+import { useAuthStore } from '@/stores/auth';
+import axios from 'axios';
 
 export default {
   name: 'DepositView',
   data() {
     return {
-      selectedProduct: null
+      selectedProduct: null,
+      selectedTerm: null,
+      isSubscribed: false,
+      subscribing: false,
+      unsubscribing: false
     }
   },
   created() {
@@ -160,6 +211,9 @@ export default {
   computed: {
     financeStore() {
       return useFinanceStore();
+    },
+    authStore() {
+      return useAuthStore();
     }
   },
   methods: {
@@ -192,12 +246,103 @@ export default {
       return product.options[0].intr_rate_type_nm || '-';
     },
     
-    showProductDetail(product) {
+    async showProductDetail(product) {
       this.selectedProduct = product;
+      this.selectedTerm = null;
+      this.isSubscribed = false;
+      
+      // 로그인한 사용자인 경우 가입 상태 확인
+      if (this.authStore.isAuthenticated) {
+        await this.checkSubscriptionStatus();
+      }
     },
     
     closeModal() {
       this.selectedProduct = null;
+      this.selectedTerm = null;
+      this.isSubscribed = false;
+    },
+    
+    selectTerm(option) {
+      this.selectedTerm = option;
+    },
+    
+    async checkSubscriptionStatus() {
+      if (!this.selectedProduct) return;
+      
+      try {
+        const response = await axios.get(
+          `http://localhost:8000/finance/check-subscription/deposit/${this.selectedProduct.fin_prdt_cd}/`,
+          {
+            headers: {
+              'Authorization': `Bearer ${this.authStore.accessToken}`
+            }
+          }
+        );
+        this.isSubscribed = response.data.is_subscribed;
+      } catch (error) {
+        console.error('가입 상태 확인 중 오류:', error);
+      }
+    },
+    
+    async subscribeProduct() {
+      if (!this.selectedProduct || !this.selectedTerm) return;
+      
+      this.subscribing = true;
+      try {
+        const response = await axios.post(
+          'http://localhost:8000/finance/subscribe/',
+          {
+            product_type: 'deposit',
+            product_code: this.selectedProduct.fin_prdt_cd,
+            save_term: this.selectedTerm.save_trm
+          },
+          {
+            headers: {
+              'Authorization': `Bearer ${this.authStore.accessToken}`,
+              'Content-Type': 'application/json'
+            }
+          }
+        );
+        
+        alert(response.data.message);
+        this.isSubscribed = true;
+        this.selectedTerm = null;
+      } catch (error) {
+        alert(error.response?.data?.error || '가입 중 오류가 발생했습니다.');
+      } finally {
+        this.subscribing = false;
+      }
+    },
+    
+    async unsubscribeProduct() {
+      if (!this.selectedProduct) return;
+      
+      if (!confirm('정말로 가입을 취소하시겠습니까?')) return;
+      
+      this.unsubscribing = true;
+      try {
+        const response = await axios.delete(
+          'http://localhost:8000/finance/unsubscribe/',
+          {
+            data: {
+              product_type: 'deposit',
+              product_code: this.selectedProduct.fin_prdt_cd
+            },
+            headers: {
+              'Authorization': `Bearer ${this.authStore.accessToken}`,
+              'Content-Type': 'application/json'
+            }
+          }
+        );
+        
+        alert(response.data.message);
+        this.isSubscribed = false;
+      } catch (error) {
+        alert(error.response?.data?.error || '가입 취소 중 오류가 발생했습니다.');
+      } finally {
+        this.unsubscribing = false;
+      }
     }
   }
 }
@@ -522,6 +667,113 @@ export default {
   font-size: 18px;
 }
 
+.subscription-section {
+  margin-top: 25px;
+  padding: 15px;
+  background-color: #f9f9ff;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.subscription-options {
+  margin-bottom: 15px;
+}
+
+.subscription-options h4 {
+  color: #333;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+.term-options {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.term-btn {
+  background: white;
+  border: 2px solid #e2e8f0;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 12px;
+  color: #666;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.term-btn:hover {
+  border-color: var(--primary);
+  background-color: rgba(99, 102, 241, 0.05);
+}
+
+.term-btn.active {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: white;
+  font-weight: bold;
+}
+
+.subscription-actions {
+  margin-top: 15px;
+  display: flex;
+  gap: 10px;
+}
+
+.subscribe-btn, .unsubscribe-btn {
+  background: linear-gradient(to right, var(--primary), var(--accent));
+  color: white;
+  border: none;
+  border-radius: 5px;
+  padding: 12px 20px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.unsubscribe-btn {
+  background: linear-gradient(to right, #e53e3e, #c53030);
+}
+
+.subscribe-btn:hover, .unsubscribe-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.subscribe-btn:disabled, .unsubscribe-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.login-required {
+  margin-top: 25px;
+  padding: 15px;
+  background-color: #f9f9ff;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  text-align: center;
+}
+
+.login-link {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.login-link:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 768px) {
   .content-container {
     flex-direction: column;
@@ -542,6 +794,15 @@ export default {
   .products-table td {
     padding: 8px;
     font-size: 14px;
+  }
+  
+  .term-options {
+    justify-content: center;
+  }
+  
+  .term-btn {
+    min-width: 80px;
+    text-align: center;
   }
 }
 </style> 

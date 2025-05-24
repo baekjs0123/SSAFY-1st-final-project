@@ -1,13 +1,15 @@
 from django.conf import settings
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.http import JsonResponse
 import requests
-from .models import DepositProducts, DepositOptions, SavingProducts, SavingOptions
+from .models import DepositProducts, DepositOptions, SavingProducts, SavingOptions, UserSubscription
 from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import JSONParser, FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework import status
 from .serializers import DepositProductsSerializer, DepositOptionsSerializer, SavingProductsSerializer, SavingOptionsSerializer
+from django.shortcuts import get_object_or_404
 
 import os
 import pandas as pd
@@ -295,3 +297,171 @@ def commodity_prices(request):
     except Exception as e:
         return Response({'error': f'데이터 처리 중 오류 발생: {str(e)}'}, 
                        status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+# 상품 가입하기 (예금/적금)
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def subscribe_product(request):
+    """사용자가 예적금 상품에 가입"""
+    try:
+        user = request.user
+        product_type = request.data.get('product_type')  # 'deposit' or 'saving'
+        product_code = request.data.get('product_code')
+        save_term = request.data.get('save_term')  # 가입 기간
+        
+        if not all([product_type, product_code]):
+            return Response({
+                'error': '상품 타입과 상품 코드가 필요합니다.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 이미 가입한 상품인지 확인
+        existing_subscription = UserSubscription.objects.filter(
+            user=user,
+            product_code=product_code,
+            product_type=product_type
+        ).first()
+        
+        if existing_subscription:
+            return Response({
+                'error': '이미 가입한 상품입니다.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 상품 정보 가져오기
+        if product_type == 'deposit':
+            product = get_object_or_404(DepositProducts, fin_prdt_cd=product_code)
+            # 해당 기간의 옵션 정보 가져오기
+            option = None
+            if save_term:
+                option = DepositOptions.objects.filter(
+                    product=product,
+                    save_trm=save_term
+                ).first()
+        else:  # saving
+            product = get_object_or_404(SavingProducts, fin_prdt_cd=product_code)
+            # 해당 기간의 옵션 정보 가져오기
+            option = None
+            if save_term:
+                option = SavingOptions.objects.filter(
+                    product=product,
+                    save_trm=save_term
+                ).first()
+        
+        # 가입 정보 저장
+        subscription = UserSubscription.objects.create(
+            user=user,
+            product_type=product_type,
+            product_code=product_code,
+            product_name=product.fin_prdt_nm,
+            bank_name=product.kor_co_nm,
+            interest_rate=option.intr_rate if option else None,
+            max_interest_rate=option.intr_rate2 if option else None,
+            save_term=save_term if save_term else None
+        )
+        
+        return Response({
+            'message': '상품 가입이 완료되었습니다.',
+            'subscription_id': subscription.id,
+            'product_name': subscription.product_name,
+            'bank_name': subscription.bank_name
+        }, status=status.HTTP_201_CREATED)
+        
+    except Exception as e:
+        return Response({
+            'error': f'가입 처리 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# 상품 가입 취소
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def unsubscribe_product(request):
+    """사용자가 가입한 상품을 취소"""
+    try:
+        user = request.user
+        product_type = request.data.get('product_type')
+        product_code = request.data.get('product_code')
+        
+        if not all([product_type, product_code]):
+            return Response({
+                'error': '상품 타입과 상품 코드가 필요합니다.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        subscription = UserSubscription.objects.filter(
+            user=user,
+            product_code=product_code,
+            product_type=product_type
+        ).first()
+        
+        if not subscription:
+            return Response({
+                'error': '가입한 상품이 아닙니다.'
+            }, status=status.HTTP_404_NOT_FOUND)
+        
+        product_name = subscription.product_name
+        subscription.delete()
+        
+        return Response({
+            'message': f'{product_name} 상품 가입이 취소되었습니다.'
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': f'가입 취소 처리 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# 사용자 가입 상품 목록 조회
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_subscriptions(request):
+    """사용자가 가입한 모든 상품 목록 조회"""
+    try:
+        user = request.user
+        subscriptions = UserSubscription.objects.filter(user=user)
+        
+        subscription_data = []
+        for sub in subscriptions:
+            subscription_data.append({
+                'id': sub.id,
+                'product_type': sub.product_type,
+                'product_code': sub.product_code,
+                'product_name': sub.product_name,
+                'bank_name': sub.bank_name,
+                'interest_rate': sub.interest_rate,
+                'max_interest_rate': sub.max_interest_rate,
+                'save_term': sub.save_term,
+                'subscribed_at': sub.subscribed_at.strftime('%Y-%m-%d')
+            })
+        
+        return Response({
+            'subscriptions': subscription_data,
+            'total_count': len(subscription_data)
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': f'가입 상품 조회 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# 상품 가입 상태 확인
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def check_subscription_status(request, product_type, product_code):
+    """특정 상품의 가입 상태 확인"""
+    try:
+        user = request.user
+        is_subscribed = UserSubscription.objects.filter(
+            user=user,
+            product_code=product_code,
+            product_type=product_type
+        ).exists()
+        
+        return Response({
+            'is_subscribed': is_subscribed
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': f'가입 상태 확인 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
