@@ -239,9 +239,9 @@ def update_age(request):
     if age is not None:
         try:
             age = int(age)
-            if age < 18 or age > 100:
+            if age < 0 or age > 200:
                 return Response({
-                    'error': '나이는 18세 이상 100세 이하여야 합니다.'
+                    'error': '나이는 0세 이상 200세 이하여야 합니다.'
                 }, status=status.HTTP_400_BAD_REQUEST)
             
             request.user.age = age

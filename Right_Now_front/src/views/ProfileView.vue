@@ -192,9 +192,12 @@
                 type="number"
                 placeholder="나이를 입력하세요"
                 class="input-field"
-                min="18"
-                max="100"
+                min="0"
+                max="200"
               />
+              <div class="input-help">
+                0세부터 200세까지 입력 가능합니다
+              </div>
             </div>
             
             <!-- 금액 입력 (현재 자산, 연봉) -->
@@ -567,6 +570,14 @@ const saveEdit = async () => {
     return
   }
 
+  if (modalType.value === 'age' && editValue.value) {
+    const age = parseInt(editValue.value)
+    if (age < 0 || age > 200) {
+      alert('나이는 0세 이상 200세 이하여야 합니다.')
+      return
+    }
+  }
+
   if ((modalType.value === 'current_assets' || modalType.value === 'salary') && !editValue.value) {
     alert('금액을 입력해주세요.')
     return
@@ -731,7 +742,7 @@ const adjustValue = (increment) => {
   
   // 9999조9999억9999만9999원 이상이면 제한
   if (newValue > 9999999999999999) {
-    newValue > 9999999999999999
+    newValue = 9999999999999999
     alert('9999조9999억9999만9999원을 초과할 수 없습니다.')
   }
   

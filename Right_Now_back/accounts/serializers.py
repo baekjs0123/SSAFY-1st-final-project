@@ -29,8 +29,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     def validate_age(self, value):
         """age 필드 검증"""
-        if value is not None and (value < 18 or value > 100):
-            raise serializers.ValidationError("나이는 18세 이상 100세 이하여야 합니다.")
+        if value is not None and (value < 0 or value > 200):
+            raise serializers.ValidationError("나이는 0세 이상 200세 이하여야 합니다.")
         return value
 
     def validate(self, attrs):
@@ -123,6 +123,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     def validate_age(self, value):
         """age 필드 검증"""
-        if value is not None and (value < 18 or value > 100):
-            raise serializers.ValidationError("나이는 18세 이상 100세 이하여야 합니다.")
+        if value is not None and (value < 0 or value > 200):
+            raise serializers.ValidationError("나이는 0세 이상 200세 이하여야 합니다.")
         return value 
