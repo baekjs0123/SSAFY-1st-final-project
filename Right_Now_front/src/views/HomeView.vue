@@ -70,6 +70,83 @@
         </div>
       </section>
     </div>
+
+    <!-- 챗봇 플로팅 버튼 -->
+    <div class="chatbot-floating-btn" @click="openChatbot" :class="{ 'active': isChatbotOpen }">
+      <!-- 말풍선 -->
+      <div class="chatbot-speech-bubble" v-if="!isChatbotOpen">
+        24/7 상담가능
+      </div>
+      
+      <div class="chatbot-icon">
+        <img v-if="!isChatbotOpen" :src="chatbotImg" alt="Chatbot Icon" class="chatbot-icon-img">
+        <img v-else :src="chatbotImg" alt="Chatbot Icon" class="chatbot-icon-img">
+      </div>
+      <div class="chatbot-pulse" v-if="!isChatbotOpen"></div>
+    </div>
+
+    <!-- 챗봇 모달 -->
+    <div v-if="isChatbotOpen" class="chatbot-modal-overlay" @click="closeChatbot">
+      <div class="chatbot-modal" @click.stop>
+        <div class="chatbot-header">
+          <div class="chatbot-title">
+            <div class="chatbot-avatar">🤖</div>
+            <div>
+              <h3>Right Now 금융 AI 상담사</h3>
+              <p>금융 관련 질문을 도와드릴게요!</p>
+            </div>
+          </div>
+          <button class="close-btn" @click="closeChatbot">×</button>
+        </div>
+        
+        <div class="chatbot-messages" ref="messagesContainer">
+          <div 
+            v-for="(message, index) in chatMessages" 
+            :key="index"
+            class="message"
+            :class="{ 'user': message.type === 'user', 'bot': message.type === 'bot' }"
+          >
+            <div class="message-content">
+              <div class="message-text">{{ message.text }}</div>
+              <div class="message-time">{{ formatMessageTime(message.timestamp) }}</div>
+            </div>
+          </div>
+          
+          <div v-if="isTyping" class="message bot">
+            <div class="message-content">
+              <div class="typing-indicator">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="chatbot-input">
+          <div class="input-container">
+            <input 
+              v-model="chatInput"
+              @keypress.enter="sendMessage"
+              @keydown.enter.prevent="sendMessage"
+              placeholder="금융 관련 질문을 입력해주세요..."
+              :disabled="isTyping"
+              class="chat-input"
+              ref="chatInputRef"
+            />
+            <button 
+              @click="sendMessage" 
+              :disabled="!chatInput.trim() || isTyping"
+              class="send-btn"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -80,6 +157,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios'
 import coinsGif from '@/assets/coins.gif'
+import chatbotImg from '@/assets/chatbot.png'
 
 export default {
   name: 'HomeView',
@@ -108,6 +186,14 @@ export default {
     const selectedKeyword = ref('')
     const isVideoLoading = ref(false)
     const videoResults = ref([])
+
+    // 챗봇 관련 상태
+    const isChatbotOpen = ref(false)
+    const chatMessages = ref([])
+    const chatInput = ref('')
+    const isTyping = ref(false)
+    const messagesContainer = ref(null)
+    const chatInputRef = ref(null)
 
     const loadKeywords = async () => {
       isKeywordLoading.value = true
@@ -252,6 +338,128 @@ export default {
       })
     }
 
+    // 챗봇 모달 열기/닫기
+    const openChatbot = () => {
+      isChatbotOpen.value = true
+      // 첫 방문 시 환영 메시지
+      if (chatMessages.value.length === 0) {
+        chatMessages.value.push({
+          type: 'bot',
+          text: '안녕하세요! Right Now 금융 AI 상담사입니다. 🤖\n\n저는 금융 전문 AI로서 투자, 재테크, 보험, 대출 등에 대한 질문에 답변해드릴 수 있어요!\n\n무엇이든 궁금한 점이 있으시면 언제든 물어보세요! 💡',
+          timestamp: new Date()
+        })
+      }
+      // 다음 틱에서 포커스 설정
+      setTimeout(() => {
+        if (chatInputRef.value) {
+          chatInputRef.value.focus()
+        }
+        scrollToBottom()
+      }, 100)
+    }
+
+    const closeChatbot = () => {
+      isChatbotOpen.value = false
+    }
+
+    // 메시지 전송
+    const sendMessage = async () => {
+      if (!chatInput.value.trim() || isTyping.value) return
+
+      const userMessage = chatInput.value.trim()
+      chatInput.value = ''
+
+      // 사용자 메시지 추가
+      chatMessages.value.push({
+        type: 'user',
+        text: userMessage,
+        timestamp: new Date()
+      })
+
+      scrollToBottom()
+      isTyping.value = true
+
+      try {
+        // OpenAI API 호출
+        const apiKey = import.meta.env.VITE_OPENAI_API_KEY
+        if (!apiKey) {
+          throw new Error('OpenAI API 키가 설정되지 않았습니다.')
+        }
+
+        const response = await axios.post('https://api.openai.com/v1/chat/completions', {
+          model: 'gpt-4o-mini',
+          messages: [
+            { 
+              role: 'system', 
+              content: `당신은 Right Now Finance의 친근한 금융 AI 상담사사입니다. 한국어로 대답하며, 다음 규칙을 따라주세요:
+              
+              1. 금융, 투자, 재테크, 보험, 대출, 저축, 주식, 부동산 등 금융 관련한 질문에는 친절하게 대답합니다.
+              2. 친근하고 이해하기 쉬운 말투로 설명해주세요.
+              3. 구체적인 투자 추천이나 금융 상품 추천은 피하고, 일반적인 정보와 가이드를 제공해주세요.
+              4. 답변은 3-4문단 이내로 간결하게 해주세요.
+              5. 금융 외 질문에는 "죄송하지만 금융 관련 질문에만 답변드릴 수 있습니다. 금융, 투자, 재테크 등에 대해 궁금한 점이 있으시면 언제든 물어보세요!" 라고 답변해주세요.
+              6. 이모지를 적절히 사용해서 친근감을 표현해주세요.` 
+            },
+            ...chatMessages.value.slice(-10).map(msg => ({
+              role: msg.type === 'user' ? 'user' : 'assistant',
+              content: msg.text
+            })),
+            { role: 'user', content: userMessage }
+          ],
+          temperature: 0.7,
+          max_tokens: 500
+        }, {
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json'
+          }
+        })
+
+        const botResponse = response.data.choices[0].message.content.trim()
+        
+        // 봇 응답 추가
+        chatMessages.value.push({
+          type: 'bot',
+          text: botResponse,
+          timestamp: new Date()
+        })
+
+      } catch (error) {
+        console.error('챗봇 응답 오류:', error)
+        chatMessages.value.push({
+          type: 'bot',
+          text: '죄송합니다. 현재 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요. 🙏',
+          timestamp: new Date()
+        })
+      } finally {
+        isTyping.value = false
+        scrollToBottom()
+        // 입력창에 포커스 유지
+        setTimeout(() => {
+          if (chatInputRef.value) {
+            chatInputRef.value.focus()
+          }
+        }, 100)
+      }
+    }
+
+    // 메시지 시간 포맷팅
+    const formatMessageTime = (timestamp) => {
+      return new Date(timestamp).toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    }
+
+    // 스크롤을 맨 아래로
+    const scrollToBottom = () => {
+      setTimeout(() => {
+        if (messagesContainer.value) {
+          messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+        }
+      }, 50)
+    }
+
     onMounted(() => {
       // 페이지 접근 시 플래그 설정 (새로고침 감지용)
       sessionStorage.setItem('homePageVisited', 'true')
@@ -316,7 +524,19 @@ export default {
       isVideoLoading,
       videoResults,
       goToVideoDetail,
-      formatVideoDate
+      formatVideoDate,
+      isChatbotOpen,
+      chatMessages,
+      chatInput,
+      isTyping,
+      messagesContainer,
+      chatInputRef,
+      openChatbot,
+      closeChatbot,
+      sendMessage,
+      formatMessageTime,
+      scrollToBottom,
+      chatbotImg
     };
   }
 }
@@ -770,6 +990,422 @@ export default {
   
   .video-results-section {
     padding: 40px 0;
+  }
+}
+
+/* 챗봇 플로팅 버튼 스타일 */
+.chatbot-floating-btn {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: auto;
+  height: auto;
+  background: transparent;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 1000;
+  border: none;
+}
+
+.chatbot-speech-bubble {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white;
+  padding: 20px 20px;
+  border-radius: 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  margin-bottom: 8px;
+  animation: speechBounce 2s ease-in-out infinite;
+}
+
+.chatbot-speech-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid var(--primary);
+}
+
+@keyframes speechBounce {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+.chatbot-floating-btn:hover {
+  transform: translateY(-3px) scale(1.1);
+}
+
+.chatbot-floating-btn:hover .chatbot-speech-bubble {
+  transform: translateY(-6px);
+  animation: none;
+  opacity: 1;
+}
+
+.chatbot-floating-btn.active {
+  transform: scale(1.05);
+}
+
+.chatbot-icon {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 4px 8px rgba(99, 102, 241, 0.3));
+  transition: all 0.3s ease;
+}
+
+.chatbot-icon:hover {
+  filter: drop-shadow(0 6px 12px rgba(99, 102, 241, 0.4));
+}
+
+.chatbot-icon-img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+}
+
+.chatbot-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(99, 102, 241, 0.2);
+  animation: pulse 2s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.3;
+  }
+}
+
+/* 챗봇 모달 스타일 */
+.chatbot-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(5px);
+}
+
+.chatbot-modal {
+  width: 90%;
+  max-width: 400px;
+  height: 600px;
+  background: var(--darker-bg);
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.chatbot-header {
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+}
+
+.chatbot-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chatbot-avatar {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(145deg, #e2e8f0, #cbd5e0);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.chatbot-title h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.chatbot-title p {
+  margin: 2px 0 0 0;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+.close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.chatbot-messages {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--darker-bg);
+}
+
+.chatbot-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chatbot-messages::-webkit-scrollbar-track {
+  background: rgba(99, 102, 241, 0.1);
+  border-radius: 3px;
+}
+
+.chatbot-messages::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 3px;
+}
+
+.message {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+
+.message.user {
+  justify-content: flex-end;
+}
+
+.message-content {
+  max-width: 80%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.message-text {
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.message.bot .message-text {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--text-primary);
+  border-bottom-left-radius: 6px;
+}
+
+.message.user .message-text {
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white;
+  border-bottom-right-radius: 6px;
+}
+
+.message-time {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  padding: 0 4px;
+}
+
+.message.user .message-time {
+  text-align: right;
+}
+
+.typing-indicator {
+  display: flex;
+  gap: 4px;
+  padding: 12px 16px;
+  background: rgba(99, 102, 241, 0.1);
+  border-radius: 18px;
+  border-bottom-left-radius: 6px;
+}
+
+.typing-indicator span {
+  width: 8px;
+  height: 8px;
+  background: var(--primary);
+  border-radius: 50%;
+  animation: typing-dot 1.4s ease-in-out infinite;
+}
+
+.typing-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typing-dot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+
+.chatbot-input {
+  padding: 20px;
+  background: rgba(99, 102, 241, 0.05);
+  border-top: 1px solid rgba(99, 102, 241, 0.1);
+}
+
+.input-container {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chat-input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  border-radius: 25px;
+  background: var(--darker-bg);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.chat-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.chat-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.send-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.send-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+}
+
+.send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .chatbot-floating-btn {
+    bottom: 20px;
+    right: 20px;
+  }
+  
+  .chatbot-floating-btn .chatbot-icon-img {
+    width: 60px;
+    height: 60px;
+  }
+  
+  .chatbot-speech-bubble {
+    font-size: 2rem;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+  }
+  
+  .chatbot-speech-bubble::after {
+    right: 10px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--primary);
+  }
+  
+  .chatbot-pulse {
+    width: 70px;
+    height: 70px;
+  }
+  
+  .chatbot-modal {
+    width: 95%;
+    height: 80vh;
+    max-height: 600px;
+  }
+  
+  .chatbot-header {
+    padding: 16px;
+  }
+  
+  .chatbot-messages {
+    padding: 16px;
+  }
+  
+  .chatbot-input {
+    padding: 16px;
+  }
+  
+  .message-content {
+    max-width: 85%;
   }
 }
 </style> 
