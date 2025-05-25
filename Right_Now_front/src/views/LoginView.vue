@@ -89,7 +89,17 @@ const handleLogin = async () => {
   const result = await authStore.login(formData)
   
   if (result.success) {
-    router.push('/')
+    if (result.requires_verification) {
+      router.push({
+        name: 'email-verification',
+        query: {
+          userId: result.user_id,
+          email: result.email
+        }
+      })
+    } else {
+      router.push('/')
+    }
   } else {
     errorMessage.value = result.message
   }

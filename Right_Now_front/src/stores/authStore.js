@@ -124,6 +124,18 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await api.post('/accounts/login/', credentials)
       console.log('Login response:', response.data)
       
+      // 2단계 인증이 필요한 경우
+      if (response.data.requires_verification) {
+        return {
+          success: true,
+          requires_verification: true,
+          user_id: response.data.user_id,
+          email: response.data.email,
+          message: response.data.message
+        }
+      }
+      
+      // 바로 로그인 성공하는 경우
       if (response.data.tokens) {
         setTokens(response.data.tokens.access, response.data.tokens.refresh)
         user.value = response.data.user

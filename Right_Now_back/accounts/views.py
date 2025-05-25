@@ -12,6 +12,7 @@ from .serializers import (
     ChangePasswordSerializer,
     UserProfileSerializer
 )
+from .utils import send_verification_email
 import os
 import urllib.parse
 import requests
@@ -44,11 +45,82 @@ def register(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def login(request):
-    """로그인"""
+    """1단계 로그인 - 이메일 인증 코드 발송"""
     serializer = UserLoginSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.validated_data['user']
+        
+        # 이메일 2단계 인증이 활성화된 경우
+        if user.email_verification_enabled and user.email:
+            # 인증 코드 생성 및 이메일 발송
+            verification_code = user.generate_verification_code()
+            user.is_temp_authenticated = True
+            user.save()
+            
+            # 이메일 발송
+            email_sent = send_verification_email(user, verification_code)
+            
+            if email_sent:
+                return Response({
+                    'message': f'{user.email}로 인증 코드를 발송했습니다.',
+                    'requires_verification': True,
+                    'user_id': user.id,
+                    'email': user.email
+                }, status=status.HTTP_200_OK)
+            else:
+                return Response({
+                    'error': '인증 이메일 발송에 실패했습니다. 다시 시도해주세요.'
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+        # 2단계 인증이 비활성화된 경우 바로 로그인
+        else:
+            refresh = RefreshToken.for_user(user)
+            return Response({
+                'message': f'{user.username}님 환영합니다!',
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                    'age': user.age,
+                    'current_assets': user.current_assets,
+                    'salary': user.salary,
+                },
+                'tokens': {
+                    'refresh': str(refresh),
+                    'access': str(refresh.access_token),
+                }
+            }, status=status.HTTP_200_OK)
+    
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def verify_email_code(request):
+    """2단계 인증 - 이메일 인증 코드 확인"""
+    User = get_user_model()
+    
+    user_id = request.data.get('user_id')
+    verification_code = request.data.get('verification_code')
+    
+    if not user_id or not verification_code:
+        return Response({
+            'error': '사용자 ID와 인증 코드가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        user = User.objects.get(id=user_id, is_temp_authenticated=True)
+    except User.DoesNotExist:
+        return Response({
+            'error': '유효하지 않은 인증 요청입니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 인증 코드 확인
+    if user.is_verification_code_valid(verification_code):
+        # 인증 성공 - JWT 토큰 발급
+        user.clear_verification_code()
         refresh = RefreshToken.for_user(user)
+        
         return Response({
             'message': f'{user.username}님 환영합니다!',
             'user': {
@@ -64,7 +136,44 @@ def login(request):
                 'access': str(refresh.access_token),
             }
         }, status=status.HTTP_200_OK)
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        return Response({
+            'error': '인증 코드가 잘못되었거나 만료되었습니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def resend_verification_code(request):
+    """인증 코드 재발송"""
+    User = get_user_model()
+    
+    user_id = request.data.get('user_id')
+    
+    if not user_id:
+        return Response({
+            'error': '사용자 ID가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        user = User.objects.get(id=user_id, is_temp_authenticated=True)
+    except User.DoesNotExist:
+        return Response({
+            'error': '유효하지 않은 요청입니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 새로운 인증 코드 생성 및 발송
+    verification_code = user.generate_verification_code()
+    email_sent = send_verification_email(user, verification_code)
+    
+    if email_sent:
+        return Response({
+            'message': '인증 코드를 다시 발송했습니다.'
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'error': '인증 코드 재발송에 실패했습니다.'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['POST'])

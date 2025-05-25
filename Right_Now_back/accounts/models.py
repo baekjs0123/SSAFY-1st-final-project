@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.utils import timezone
 
 
 class CustomUserManager(UserManager):
@@ -39,10 +40,43 @@ class CustomUser(AbstractUser):
     current_assets = models.BigIntegerField("현재 자산", null=True, blank=True)
     salary = models.BigIntegerField("연봉", null=True, blank=True)
     
+    # 2단계 인증 관련 필드
+    email_verification_enabled = models.BooleanField("이메일 2단계 인증 활성화", default=True)
+    verification_code = models.CharField("인증 코드", max_length=6, blank=True, null=True)
+    verification_code_created_at = models.DateTimeField("인증 코드 생성 시간", blank=True, null=True)
+    is_temp_authenticated = models.BooleanField("임시 인증 상태", default=False)
+    
     objects = CustomUserManager()
 
     def __str__(self):
         return self.username
+    
+    def generate_verification_code(self):
+        """6자리 인증 코드 생성"""
+        import random
+        self.verification_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+        self.verification_code_created_at = timezone.now()
+        self.save()
+        return self.verification_code
+    
+    def is_verification_code_valid(self, code):
+        """인증 코드 유효성 검사 (5분 유효)"""
+        if not self.verification_code or not self.verification_code_created_at:
+            return False
+        
+        if self.verification_code != code:
+            return False
+        
+        # 5분 경과 확인
+        time_diff = timezone.now() - self.verification_code_created_at
+        return time_diff.total_seconds() <= 300  # 5분 = 300초
+    
+    def clear_verification_code(self):
+        """인증 코드 초기화"""
+        self.verification_code = None
+        self.verification_code_created_at = None
+        self.is_temp_authenticated = False
+        self.save()
 
 
 class Subscription(models.Model):
