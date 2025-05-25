@@ -212,7 +212,15 @@ export default {
     // URL 파라미터로 상품 코드가 전달된 경우 해당 상품의 상세 정보를 표시
     const productCode = this.$route.params.productCode;
     if (productCode) {
-      await this.openProductByCode(productCode);
+      // 라우터 state에서 상품 데이터 확인
+      const productFromState = this.$router.currentRoute.value.state?.product;
+      if (productFromState) {
+        // state에서 받은 상품 데이터 사용
+        await this.showProductDetail(productFromState);
+      } else {
+        // 기존 방식대로 상품 코드로 조회
+        await this.openProductByCode(productCode);
+      }
     }
   },
   computed: {
