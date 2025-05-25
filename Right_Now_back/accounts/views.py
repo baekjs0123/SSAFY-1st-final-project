@@ -230,6 +230,154 @@ def update_profile(request):
         }, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_age(request):
+    """나이 수정"""
+    age = request.data.get('age')
+    if age is not None:
+        try:
+            age = int(age)
+            if age < 18 or age > 100:
+                return Response({
+                    'error': '나이는 18세 이상 100세 이하여야 합니다.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            request.user.age = age
+            request.user.save()
+            
+            return Response({
+                'message': '나이가 성공적으로 수정되었습니다.',
+                'age': age
+            }, status=status.HTTP_200_OK)
+        except ValueError:
+            return Response({
+                'error': '올바른 나이를 입력해주세요.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        return Response({
+            'error': '나이 정보가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_current_assets(request):
+    """현재 자산 수정"""
+    current_assets = request.data.get('current_assets')
+    if current_assets is not None:
+        try:
+            current_assets = int(current_assets)
+            if current_assets < 0:
+                return Response({
+                    'error': '현재 자산은 0 이상이어야 합니다.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            request.user.current_assets = current_assets
+            request.user.save()
+            
+            return Response({
+                'message': '현재 자산이 성공적으로 수정되었습니다.',
+                'current_assets': current_assets
+            }, status=status.HTTP_200_OK)
+        except ValueError:
+            return Response({
+                'error': '올바른 자산 금액을 입력해주세요.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        return Response({
+            'error': '자산 정보가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_salary(request):
+    """연봉 수정"""
+    salary = request.data.get('salary')
+    if salary is not None:
+        try:
+            salary = int(salary)
+            if salary < 0:
+                return Response({
+                    'error': '연봉은 0 이상이어야 합니다.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            request.user.salary = salary
+            request.user.save()
+            
+            return Response({
+                'message': '연봉이 성공적으로 수정되었습니다.',
+                'salary': salary
+            }, status=status.HTTP_200_OK)
+        except ValueError:
+            return Response({
+                'error': '올바른 연봉을 입력해주세요.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        return Response({
+            'error': '연봉 정보가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_savings_type(request):
+    """저축성향 수정"""
+    savings_type = request.data.get('savings_type')
+    valid_choices = ['frugal', 'challenge', 'steady']
+    
+    if savings_type in valid_choices:
+        request.user.savings_type = savings_type
+        request.user.save()
+        
+        return Response({
+            'message': '저축성향이 성공적으로 수정되었습니다.',
+            'savings_type': savings_type,
+            'savings_type_display': request.user.get_savings_type_display()
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'error': '올바른 저축성향을 선택해주세요.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_main_bank(request):
+    """주거래 은행 수정"""
+    main_bank = request.data.get('main_bank')
+    if main_bank:
+        request.user.main_bank = main_bank
+        request.user.save()
+        
+        return Response({
+            'message': '주거래 은행이 성공적으로 수정되었습니다.',
+            'main_bank': main_bank
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'error': '은행 정보가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def bank_list(request):
+    """은행 목록 조회"""
+    banks = [
+        '국민은행', 'KEB하나은행', '신한은행', '우리은행', 'SC제일은행',
+        '한국씨티은행', '대구은행', '부산은행', '광주은행', '제주은행',
+        '전북은행', '경남은행', '중소기업은행', '한국산업은행', '국민은행',
+        '농협은행', '수협은행', '신협', '우체국예금보험', '새마을금고',
+        '저축은행', '카카오뱅크', '케이뱅크', '토스뱅크'
+    ]
+    
+    return Response({
+        'banks': sorted(set(banks))  # 중복 제거 및 정렬
+    }, status=status.HTTP_200_OK)
+
 @api_view(['GET'])
 def google_login(request):
     client_id = os.getenv('GOOGLE_CLIENT_ID')

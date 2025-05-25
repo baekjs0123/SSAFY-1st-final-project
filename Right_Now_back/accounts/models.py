@@ -40,6 +40,22 @@ class CustomUser(AbstractUser):
     current_assets = models.BigIntegerField("현재 자산", null=True, blank=True)
     salary = models.BigIntegerField("연봉", null=True, blank=True)
     
+    # 저축성향 선택지
+    SAVINGS_TYPE_CHOICES = [
+        ('frugal', '알뜰형'),
+        ('challenge', '도전형'),
+        ('steady', '성실형'),
+    ]
+    
+    savings_type = models.CharField(
+        "저축성향", 
+        max_length=20, 
+        choices=SAVINGS_TYPE_CHOICES, 
+        null=True, 
+        blank=True
+    )
+    main_bank = models.CharField("주거래 은행", max_length=100, null=True, blank=True)
+    
     # 2단계 인증 관련 필드
     email_verification_enabled = models.BooleanField("이메일 2단계 인증 활성화", default=True)
     verification_code = models.CharField("인증 코드", max_length=6, blank=True, null=True)
