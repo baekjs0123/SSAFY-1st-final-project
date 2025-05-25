@@ -23,6 +23,7 @@ urlpatterns = [
     path('finance/', include('finance.urls')),
     path('content/', include('content.urls')),
     path('crud/', include('crud.urls')),
+    path('api/stock-recommendations/', include('stock_recommendations.urls')),
 ]
 
 

@@ -401,21 +401,67 @@ def google_login(request):
     return Response({'auth_url': google_auth_url})
 
 @api_view(['GET'])
+@permission_classes([AllowAny])
 def google_callback(request):
+    """구글 OAuth 콜백 처리 - JSON API 응답"""
+    from django.http import HttpResponse
     User = get_user_model()
 
     try:
         code = request.GET.get('code')
         if not code:
-            return Response({'error': '인증 코드가 제공되지 않았습니다.'}, status=400)
+            # JavaScript로 에러 메시지 전달
+            html_content = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>로그인 처리</title>
+            </head>
+            <body>
+                <script>
+                    alert('인증 코드가 제공되지 않았습니다.');
+                    window.location.href = 'http://localhost:5173/login';
+                </script>
+            </body>
+            </html>
+            """
+            return HttpResponse(html_content)
 
         access_token = get_access_token(code)
         if not access_token:
-            return Response({'error': '액세스 토큰을 받지 못했습니다.'}, status=400)
+            html_content = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>로그인 처리</title>
+            </head>
+            <body>
+                <script>
+                    alert('액세스 토큰을 받지 못했습니다.');
+                    window.location.href = 'http://localhost:5173/login';
+                </script>
+            </body>
+            </html>
+            """
+            return HttpResponse(html_content)
 
         email, given_name, family_name = get_user_info(access_token)
         if not email:
-            return Response({'error': '사용자 정보를 가져오지 못했습니다.'}, status=400)
+            html_content = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>로그인 처리</title>
+            </head>
+            <body>
+                <script>
+                    alert('사용자 정보를 가져오지 못했습니다.');
+                    window.location.href = 'http://localhost:5173/login';
+                </script>
+            </body>
+            </html>
+            """
+            return HttpResponse(html_content)
 
         # 이름 정보가 없는 경우 기본값 설정
         if not given_name:
@@ -456,29 +502,70 @@ def google_callback(request):
             else:
                 welcome_message = f'{user.first_name}님 환영합니다!'
             
-            return Response({
-                'message': welcome_message,
-                'user': {
-                    'id': user.id,
-                    'username': user.username,
-                    'email': user.email,
-                    'first_name': user.first_name,
-                    'last_name': user.last_name,
-                    'age': getattr(user, 'age', None),
-                    'current_assets': getattr(user, 'current_assets', None),
-                    'salary': getattr(user, 'salary', None),
-                },
-                'tokens': {
-                    'refresh': str(refresh),
-                    'access': str(refresh.access_token),
-                }
-            }, status=status.HTTP_200_OK)
+            # 성공 시 토큰을 localStorage에 저장하고 리다이렉트
+            html_content = f"""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>로그인 처리</title>
+            </head>
+            <body>
+                <script>
+                    // 토큰과 사용자 정보를 localStorage에 저장
+                    localStorage.setItem('access_token', '{str(refresh.access_token)}');
+                    localStorage.setItem('refresh_token', '{str(refresh)}');
+                    localStorage.setItem('user', JSON.stringify({{
+                        'id': {user.id},
+                        'username': '{user.username}',
+                        'email': '{user.email}',
+                        'first_name': '{user.first_name}',
+                        'last_name': '{user.last_name}',
+                        'age': {getattr(user, 'age', 'null')},
+                        'current_assets': {getattr(user, 'current_assets', 'null')},
+                        'salary': {getattr(user, 'salary', 'null')}
+                    }}));
+                    
+                    alert('{welcome_message}');
+                    window.location.href = 'http://localhost:5173/';
+                </script>
+            </body>
+            </html>
+            """
+            return HttpResponse(html_content)
 
         except Exception as e:
-            return Response({'error': f'사용자 생성/업데이트 중 오류 발생: {str(e)}'}, status=500)
+            html_content = f"""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>로그인 처리</title>
+            </head>
+            <body>
+                <script>
+                    alert('사용자 생성/업데이트 중 오류 발생: {str(e)}');
+                    window.location.href = 'http://localhost:5173/login';
+                </script>
+            </body>
+            </html>
+            """
+            return HttpResponse(html_content)
 
     except Exception as e:
-        return Response({'error': f'Google 로그인 처리 중 오류 발생: {str(e)}'}, status=500)
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>로그인 처리</title>
+        </head>
+        <body>
+            <script>
+                alert('Google 로그인 처리 중 오류 발생: {str(e)}');
+                window.location.href = 'http://localhost:5173/login';
+            </script>
+        </body>
+        </html>
+        """
+        return HttpResponse(html_content)
 
 def get_access_token(code):
     token_url = 'https://oauth2.googleapis.com/token'

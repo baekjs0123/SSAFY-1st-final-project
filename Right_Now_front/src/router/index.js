@@ -18,6 +18,7 @@ import EmailVerificationView from '../views/EmailVerificationView.vue'
 import BoardListView from '../views/BoardListView.vue'
 import BoardDetailView from '../views/BoardDetailView.vue'
 import BoardFormView from '../views/BoardFormView.vue'
+import StockRecommendationsView from '../views/StockRecommendationsView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -131,6 +132,12 @@ const router = createRouter({
       path: '/board/:id',
       name: 'BoardDetail',
       component: BoardDetailView
+    },
+    {
+      path: '/stock-recommendations',
+      name: 'StockRecommendations',
+      component: StockRecommendationsView,
+      meta: { requiresAuth: true }
     }
   ],
 })

@@ -33,12 +33,13 @@ ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 INSTALLED_APPS = [
     'accounts',
     'finance',
-    'trading',
     'content',
     'crud',
+    'stock_recommendations',
     'rest_framework',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
+    'drf_spectacular',
     'corsheaders',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -149,6 +150,9 @@ GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET')
 
 # OpenAI API Key for financial product recommendation
 OPENAI_API_KEY = env('OPENAI_API_KEY', default='')
+
+# 금융위원회 주식시세정보 API Key for stock data
+FSC_STOCK_QUOTE_API_KEY = env('FSC_STOCK_QUOTE_API_KEY', default='')
 
 # CORS 설정
 CORS_ALLOWED_ORIGINS = [
