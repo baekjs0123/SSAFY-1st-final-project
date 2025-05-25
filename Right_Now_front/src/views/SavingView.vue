@@ -226,6 +226,13 @@ export default {
   created() {
     this.loadData();
   },
+  async mounted() {
+    // URL 파라미터로 상품 코드가 전달된 경우 해당 상품의 상세 정보를 표시
+    const productCode = this.$route.params.productCode;
+    if (productCode) {
+      await this.openProductByCode(productCode);
+    }
+  },
   computed: {
     financeStore() {
       return useFinanceStore();
@@ -241,6 +248,32 @@ export default {
         await this.financeStore.fetchAllSavingOptions();
       } catch (error) {
         console.error('데이터 로드 중 오류:', error);
+      }
+    },
+    
+    async openProductByCode(productCode) {
+      try {
+        // 데이터가 로드될 때까지 기다림
+        let attempts = 0;
+        const maxAttempts = 50; // 최대 5초 대기
+        
+        while ((!this.financeStore.filteredGroupedSavingProducts || this.financeStore.filteredGroupedSavingProducts.length === 0) && attempts < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          attempts++;
+        }
+        
+        // 상품 코드로 해당 상품 찾기
+        const product = this.financeStore.filteredGroupedSavingProducts.find(
+          p => p.fin_prdt_cd === productCode
+        );
+        
+        if (product) {
+          await this.showProductDetail(product);
+        } else {
+          console.warn(`상품 코드 ${productCode}에 해당하는 상품을 찾을 수 없습니다.`);
+        }
+      } catch (error) {
+        console.error('상품 상세 정보 로드 중 오류:', error);
       }
     },
     

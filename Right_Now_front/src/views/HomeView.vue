@@ -385,6 +385,10 @@ export default {
           timestamp: new Date()
         })
       }
+      
+      // 화면 크기에 따른 위치 조정
+      adjustChatbotPosition()
+      
       // 다음 틱에서 포커스 설정
       setTimeout(() => {
         if (chatInputRef.value) {
@@ -392,6 +396,30 @@ export default {
         }
         scrollToBottom()
       }, 100)
+    }
+    
+    // 챗봇 위치 조정 (화면 밖으로 나가지 않도록)
+    const adjustChatbotPosition = () => {
+      // 뷰포트 높이 확인 후 동적 조정
+      const viewportHeight = window.innerHeight
+      const viewportWidth = window.innerWidth
+      
+      // 모바일에서 특별 처리
+      if (viewportWidth <= 768) {
+        // 작은 화면에서는 CSS 미디어 쿼리로 처리
+        return
+      }
+      
+      // 데스크톱에서 챗봇이 화면을 벗어나지 않도록 체크
+      const chatbotHeight = Math.min(550, viewportHeight - 200)
+      const minBottomSpace = 180
+      
+      if (chatbotHeight + minBottomSpace > viewportHeight) {
+        // 화면이 너무 작으면 bottom 위치를 조정
+        document.documentElement.style.setProperty('--chatbot-bottom', '20px')
+      } else {
+        document.documentElement.style.setProperty('--chatbot-bottom', '180px')
+      }
     }
 
     const closeChatbot = () => {
@@ -530,9 +558,9 @@ export default {
     // 추천 상품 상세보기
     const viewProductDetail = (product) => {
       if (product.type === 'deposit') {
-        window.open(`/deposit`, '_blank')
+        window.open(`/deposit/${product.code}`, '_blank')
       } else if (product.type === 'saving') {
-        window.open(`/saving`, '_blank')
+        window.open(`/saving/${product.code}`, '_blank')
       }
     }
     
@@ -571,6 +599,9 @@ export default {
       // 키워드 로드
       loadKeywords()
       
+      // 화면 크기 변경 시 챗봇 위치 조정
+      window.addEventListener('resize', adjustChatbotPosition)
+      
       // 저장된 검색 결과 복원 (새로고침이 아닌 경우)
       const savedSearchData = localStorage.getItem('homeKeywordSearchResults')
       const wasRefreshed = !sessionStorage.getItem('navigatedFromOtherPage')
@@ -607,6 +638,9 @@ export default {
     onUnmounted(() => {
       // 다른 페이지로 이동할 때 플래그 설정
       sessionStorage.setItem('navigatedFromOtherPage', 'true')
+      
+      // 이벤트 리스너 제거
+      window.removeEventListener('resize', adjustChatbotPosition)
     })
 
     return {
@@ -641,7 +675,8 @@ export default {
       showProductRecommendations,
       viewProductDetail,
       closeRecommendations,
-      handleClickOutside
+      handleClickOutside,
+      adjustChatbotPosition
     };
   }
 }
@@ -1213,10 +1248,12 @@ export default {
 /* 챗봇 플로팅 창 스타일 */
 .chatbot-floating-window {
   position: fixed;
-  bottom: 180px;
+  bottom: var(--chatbot-bottom, 180px);
   right: 30px;
   z-index: 1200;
   animation: slideUp 0.3s ease-out;
+  max-height: calc(100vh - 200px);
+  overflow: visible;
 }
 
 @keyframes slideUp {
@@ -1232,7 +1269,8 @@ export default {
 
 .chatbot-modal {
   width: 380px;
-  height: 550px;
+  height: min(550px, calc(100vh - 200px));
+  max-height: calc(100vh - 200px);
   background: var(--darker-bg);
   border-radius: 20px;
   display: flex;
@@ -1334,6 +1372,7 @@ export default {
   flex-direction: column;
   gap: 16px;
   background: var(--darker-bg);
+  min-height: 0;
 }
 
 .chatbot-messages::-webkit-scrollbar {
@@ -1496,17 +1535,24 @@ export default {
 
 /* 추천 상품 스타일 */
 .product-recommendations {
-  padding: 16px 20px;
   background: rgba(99, 102, 241, 0.02);
   border-top: 1px solid rgba(99, 102, 241, 0.1);
   border-bottom: 1px solid rgba(99, 102, 241, 0.1);
+  max-height: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .recommendations-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  padding: 16px 20px 12px 20px;
+  background: var(--darker-bg);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.1);
+  flex-shrink: 0;
+  z-index: 10;
 }
 
 .recommendations-header h4 {
@@ -1536,6 +1582,28 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 12px 20px 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.recommendations-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.recommendations-list::-webkit-scrollbar-track {
+  background: rgba(99, 102, 241, 0.05);
+  border-radius: 2px;
+}
+
+.recommendations-list::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 2px;
+}
+
+.recommendations-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
 }
 
 .recommendation-item {
@@ -1617,11 +1685,13 @@ export default {
   .chatbot-floating-window {
     bottom: 80px;
     right: 20px;
+    max-height: calc(100vh - 100px);
   }
   
   .chatbot-modal {
-    width: 320px;
-    height: 480px;
+    width: min(320px, calc(100vw - 40px));
+    height: min(480px, calc(100vh - 100px));
+    max-height: calc(100vh - 100px);
   }
   
   .chatbot-header {
@@ -1637,15 +1707,95 @@ export default {
   }
   
   .product-recommendations {
-    padding: 12px 16px;
+    max-height: 150px;
+  }
+  
+  .recommendations-header {
+    padding: 12px 16px 10px 16px;
+  }
+  
+  .recommendations-list {
+    padding: 10px 16px 12px 16px;
   }
   
   .recommendation-item {
     padding: 10px;
   }
   
-  .message-content {
-    max-width: 85%;
+      .message-content {
+      max-width: 85%;
+    }
   }
-}
+  
+  /* 매우 작은 화면 (iPhone SE 등) */
+  @media (max-height: 600px) {
+    .chatbot-floating-window {
+      bottom: 60px;
+      max-height: calc(100vh - 80px);
+    }
+    
+    .chatbot-modal {
+      height: min(400px, calc(100vh - 80px));
+      max-height: calc(100vh - 80px);
+    }
+    
+    .chatbot-header {
+      padding: 15px;
+    }
+    
+    .chatbot-messages {
+      padding: 15px;
+    }
+    
+    .chatbot-input {
+      padding: 12px;
+    }
+    
+    .product-recommendations {
+      max-height: 120px;
+    }
+    
+    .recommendations-header {
+      padding: 10px 15px 8px 15px;
+    }
+    
+    .recommendations-list {
+      padding: 8px 15px 10px 15px;
+    }
+  }
+  
+  /* 가로 모드 모바일 */
+  @media (max-width: 768px) and (max-height: 500px) {
+    .chatbot-floating-window {
+      bottom: 20px;
+      right: 15px;
+      max-height: calc(100vh - 40px);
+    }
+    
+    .chatbot-modal {
+      width: min(280px, calc(100vw - 30px));
+      height: min(350px, calc(100vh - 40px));
+      max-height: calc(100vh - 40px);
+    }
+    
+    .product-recommendations {
+      max-height: 100px;
+    }
+    
+    .recommendations-header {
+      padding: 8px 12px 6px 12px;
+    }
+    
+    .recommendations-header h4 {
+      font-size: 0.9rem;
+    }
+    
+    .recommendations-list {
+      padding: 6px 12px 8px 12px;
+    }
+    
+    .recommendation-item {
+      padding: 8px;
+    }
+  }
 </style> 

@@ -33,8 +33,18 @@ const router = createRouter({
       component: DepositView,
     },
     {
+      path: '/deposit/:productCode',
+      name: 'depositDetail',
+      component: DepositView,
+    },
+    {
       path: '/saving',
       name: 'saving',
+      component: SavingView,
+    },
+    {
+      path: '/saving/:productCode',
+      name: 'savingDetail',
       component: SavingView,
     },
     {
