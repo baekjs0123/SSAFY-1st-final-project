@@ -16,5 +16,9 @@ urlpatterns = [
     path("unsubscribe/", views.unsubscribe_product, name="unsubscribe_product"),
     path("user-subscriptions/", views.user_subscriptions, name="user_subscriptions"),
     path("check-subscription/<str:product_type>/<str:product_code>/", views.check_subscription_status, name="check_subscription_status"),
+    
+    # 챗봇 금융상품 추천 API
+    path("chatbot/recommend/", views.chatbot_recommend_products, name="chatbot_recommend"),
+    path("products-summary/", views.get_financial_products_summary, name="products_summary"),
 ]
 
