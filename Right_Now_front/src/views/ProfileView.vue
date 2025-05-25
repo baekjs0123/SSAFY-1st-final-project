@@ -565,12 +565,12 @@ const closeModal = () => {
 
 // 수정 저장
 const saveEdit = async () => {
-  if (modalType.value === 'age' && !editValue.value) {
+  if (modalType.value === 'age' && (editValue.value === '' || editValue.value === null || editValue.value === undefined)) {
     alert('나이를 입력해주세요.')
     return
   }
 
-  if (modalType.value === 'age' && editValue.value) {
+  if (modalType.value === 'age' && editValue.value !== '' && editValue.value !== null && editValue.value !== undefined) {
     const age = parseInt(editValue.value)
     if (age < 0 || age > 200) {
       alert('나이는 0세 이상 200세 이하여야 합니다.')
