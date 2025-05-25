@@ -28,7 +28,7 @@
               </div>
             </div>
           </div>
-          <div class="brand-name">Right Now Finance</div>
+          <div class="brand-name">Right Now</div>
         </div>
 
         <!-- 데스크탑 네비게이션 -->
@@ -441,20 +441,22 @@ export default {
 
 .nav-link {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   color: #9ca3af;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 0.375rem;
   transition: all 0.3s ease;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .nav-link svg {
   width: 1.25rem;
   height: 1.25rem;
   stroke-width: 1.5;
+  flex-shrink: 0;
 }
 
 .nav-link::after {
@@ -580,6 +582,7 @@ export default {
   text-decoration: none;
   transition: all 0.3s ease;
   border-radius: 0.375rem;
+  white-space: nowrap;
 }
 
 .mobile-nav-link:hover {
@@ -590,6 +593,7 @@ export default {
 .mobile-nav-link svg {
   width: 1.25rem;
   height: 1.25rem;
+  flex-shrink: 0;
 }
 
 .mobile-btn {

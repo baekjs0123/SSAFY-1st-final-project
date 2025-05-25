@@ -1,23 +1,118 @@
 <template>
   <div class="main-page">
-    <div class="container">
-      <!-- 메인 홍보 영역 -->
-      <section class="main-hero">
-        <div class="logo animated-text" ref="animatedLogo">
-          <span v-for="(char, index) in titleText" :key="index" 
-                :style="{ animationDelay: `${index * 150}ms` }"
-                class="char">
-            {{ char }}
-          </span>
-        </div>
-        
-        <div class="hero-text" :class="{ 'show': showHeroText }">
-          <p>금융의 문턱을 낮추기 위한<br>Right Now Finance의 이야기를 유튜브에서 만나보세요.</p>
-          <button class="detail-btn">자세히 보기</button>
-        </div>
-      </section>
+    <!-- 상단 로고 -->
+    <div class="brand-logo">
+      <h1 class="handwriting">
+        <span class="writing-text"></span>
+        <svg class="pen" width="15" height="15" viewBox="0 0 15 15">
+          <path d="M1.5,13.5L13.5,1.5c0.7-0.7,1.5-0.7,2.1,0c0.6,0.6,0.6,1.5,0,2.1L3.7,15.6" fill="#ffffff"/>
+        </svg>
+      </h1>
+    </div>
 
-      <!-- 하단 금융 키워드 영역 -->
+    <div class="container">
+      <!-- Carousel 섹션 -->
+      <div class="carousel-section">
+        <swiper
+          :modules="[SwiperAutoplay, SwiperPagination, SwiperNavigation]"
+          :autoplay="{
+            delay: 5000,
+            disableOnInteraction: false,
+          }"
+          :pagination="{ clickable: true }"
+          :navigation="true"
+          :loop="true"
+          class="main-swiper"
+        >
+          <!-- 1. 메인 히어로 슬라이드 -->
+          <swiper-slide>
+            <div class="slide-content hero-slide">
+              <div class="slide-text hero-content">           
+                    <h2 class="slide-title brand-name">Right Now</h2>
+                <p>부자가 되기 위한 서민들의 선택<br>Right Now에서 다양한 금융 정보를 접해보세요!</p>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 2. 정기예금 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="slide-text">
+                <h2 class="slide-title brand-name">정기예금</h2>
+                <p>돈을 어떻게 모을지 모르겠다면<br>Right Now</p>
+                <router-link to="/deposit" class="slide-btn">상품 보기</router-link>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 3. 적금 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="slide-text">
+                <h2 class="slide-title brand-name">적금</h2>
+                <p>목돈을 빨리 만들고 싶다면<br>Right Now</p>
+                <router-link to="/saving" class="slide-btn">상품 보기</router-link>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 4. 현물상품 비교 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="content-wrapper">
+                <div class="slide-text">
+                  <h2 class="slide-title brand-name">현물 상품 비교</h2>
+                  <p>빠른 현물 상품 비교는<br>Right Now</p>
+                  <router-link to="/commodity-compare" class="slide-btn">비교하기</router-link>
+                </div>
+                <div class="carousel-image">
+                  <!-- <img :src="carouselImages.carousel4" alt="현물 상품 비교"> -->
+                </div>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 5. 주식정보 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="slide-text">
+                <h2 class="slide-title brand-name">주식 정보</h2>
+                <p>올바른 투자<br>Right Now</p>
+                <router-link to="/search" class="slide-btn">정보 보기</router-link>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 6. 은행찾기 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="content-wrapper">
+                <div class="slide-text">
+                  <h2 class="slide-title brand-name">은행 찾기</h2>
+                  <p>은행 위치를 모르면<br>Right Now</p>
+                  <router-link to="/bank-search" class="slide-btn">찾아보기</router-link>
+                </div>
+                <div class="carousel-image">
+                  <!-- <img :src="carouselImages.carousel6" alt="은행 찾기"> -->
+                </div>
+              </div>
+            </div>
+          </swiper-slide>
+
+          <!-- 7. 커뮤니티 -->
+          <swiper-slide>
+            <div class="slide-content">
+              <div class="slide-text">
+                <h2 class="slide-title brand-name">커뮤니티</h2>
+                <p>투자 꿀팁이 궁금하다면<br>Right Now</p>
+                <router-link to="/board" class="slide-btn">참여하기</router-link>
+              </div>
+            </div>
+          </swiper-slide>
+        </swiper>
+      </div>
+
+      <!-- 뉴스 섹션 -->
       <section class="news-section">
         <h2>요즘 사람들의 금융 키워드</h2>
         <div v-if="isKeywordLoading" class="hashtag-loading">
@@ -36,7 +131,7 @@
         </div>
       </section>
 
-      <!-- 키워드 검색 결과 섹션 -->
+      <!-- 비디오 결과 섹션 -->
       <section v-if="selectedKeyword" class="video-results-section">
         <h2>'{{ selectedKeyword }}' 관련 영상</h2>
         
@@ -80,11 +175,23 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios'
 import coinsGif from '@/assets/coins.gif'
+import { Swiper, SwiperSlide } from 'swiper/vue';
+import { Autoplay, Pagination, Navigation } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/pagination';
+import 'swiper/css/navigation';
+import carousel4 from '@/assets/carousel-4.jpg';
+import carousel6 from '@/assets/carousel-6.jpg';
 
 export default {
   name: 'HomeView',
+  components: {
+    Swiper,
+    SwiperSlide,
+  },
   setup() {
     const financeStore = useFinanceStore();
+    const youtubeStore = useYoutubeStore();
     const router = useRouter();
     const isAdmin = ref(true); // 실제로는 사용자 권한에 따라 설정
     const isLoading = ref(false);
@@ -108,6 +215,12 @@ export default {
     const selectedKeyword = ref('')
     const isVideoLoading = ref(false)
     const videoResults = ref([])
+
+    // 이미지 URL 상태 관리
+    const carouselImages = {
+      carousel4,
+      carousel6
+    };
 
     const loadKeywords = async () => {
       isKeywordLoading.value = true
@@ -252,6 +365,42 @@ export default {
       })
     }
 
+    // 메인 히어로 버튼 클릭 핸들러
+    const handleMainHeroClick = async () => {
+      selectedKeyword.value = '주식 쇼츠'
+      isVideoLoading.value = true
+      videoResults.value = []
+      
+      try {
+        // YouTube 검색 실행 (쇼츠 검색)
+        const results = await youtubeStore.searchVideosByKeyword('주식 투자 쇼츠 #shorts')
+        videoResults.value = results.filter(video => 
+          video.snippet.title.toLowerCase().includes('shorts') || 
+          video.snippet.title.includes('쇼츠')
+        )
+        
+        // 검색 결과와 키워드를 localStorage에 저장
+        localStorage.setItem('homeKeywordSearchResults', JSON.stringify({
+          keyword: '주식 쇼츠',
+          results: videoResults.value,
+          timestamp: Date.now()
+        }))
+        
+        // 결과 섹션으로 스크롤
+        setTimeout(() => {
+          const resultsSection = document.querySelector('.video-results-section')
+          if (resultsSection) {
+            resultsSection.scrollIntoView({ behavior: 'smooth' })
+          }
+        }, 100)
+      } catch (error) {
+        console.error('쇼츠 검색 오류:', error)
+        videoResults.value = []
+      } finally {
+        isVideoLoading.value = false
+      }
+    }
+
     onMounted(() => {
       // 페이지 접근 시 플래그 설정 (새로고침 감지용)
       sessionStorage.setItem('homePageVisited', 'true')
@@ -295,6 +444,39 @@ export default {
       
       // 네비게이션 플래그 초기화
       sessionStorage.removeItem('navigatedFromOtherPage')
+
+      // 펜 애니메이션
+      const text = "Right Now";
+      const writingElement = document.querySelector('.writing-text');
+      const pen = document.querySelector('.pen');
+      let charIndex = 0;
+
+      function writeText() {
+        if (charIndex < text.length) {
+          const char = text.charAt(charIndex);
+          const span = document.createElement('span');
+          span.textContent = char;
+          span.style.opacity = '0';
+          writingElement.appendChild(span);
+
+          // 펜 위치 조정
+          const rect = span.getBoundingClientRect();
+          pen.style.left = `${rect.right}px`;
+          pen.style.top = `${rect.top}px`;
+
+          // 글자 나타나는 애니메이션
+          requestAnimationFrame(() => {
+            span.style.opacity = '1';
+            span.style.transform = 'translateY(0)';
+          });
+
+          charIndex++;
+          setTimeout(writeText, 300); // 각 글자 사이의 간격
+        }
+      }
+
+      // 페이지 로드 시 애니메이션 시작
+      writeText();
     })
     
     onUnmounted(() => {
@@ -316,13 +498,84 @@ export default {
       isVideoLoading,
       videoResults,
       goToVideoDetail,
-      formatVideoDate
+      formatVideoDate,
+      SwiperAutoplay: Autoplay,
+      SwiperPagination: Pagination,
+      SwiperNavigation: Navigation,
+      carouselImages,
+      handleMainHeroClick,
     };
   }
 }
 </script>
 
+
+
+
 <style scoped>
+.handwriting {
+  font-family: 'Great Vibes', cursive;
+  font-size: 4rem;
+  color: #ffffff;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+  margin: 0;
+  padding: 20px;
+  position: relative;
+  display: inline-block;
+}
+
+.writing-text {
+  display: inline-block;
+  color: #ffffff;
+}
+
+.writing-text span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.3s ease;
+  position: relative;
+  color: #ffffff;
+}
+
+.pen {
+  position: absolute;
+  transform: rotate(45deg);
+  pointer-events: none;
+  transition: all 0.3s ease;
+}
+
+@keyframes penMove {
+  0% {
+    transform: rotate(45deg) translateX(-5px);
+  }
+  50% {
+    transform: rotate(45deg) translateX(0);
+  }
+  100% {
+    transform: rotate(45deg) translateX(-5px);
+  }
+}
+
+.writing-text span::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: #ffffff;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: write 0.3s ease forwards;
+}
+
+@keyframes write {
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .main-page {
   background: var(--darker-bg);
   color: var(--text-primary);
@@ -770,6 +1023,368 @@ export default {
   
   .video-results-section {
     padding: 40px 0;
+  }
+}
+
+.carousel-section {
+  width: 100%;
+  height: 600px;  /* 높이 조정 */
+  margin-bottom: 60px;
+}
+
+.main-swiper {
+  height: 100%;
+}
+
+.slide-content {
+  background: var(--darker-bg);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.slide-content::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    circle at 30% 30%,
+    rgba(99, 102, 241, 0.08),
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.slide-content::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    circle at 70% 70%,
+    rgba(6, 182, 212, 0.08),
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.slide-text {
+  width: 600px;
+  text-align: center;
+  z-index: 2;
+  margin: 0 auto;
+  padding: 1em 0;
+}
+
+.slide-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 2.8rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  color: white;
+  letter-spacing: -0.5px;
+  line-height: 1.4;
+  padding: 0.2em 0;
+}
+
+.slide-text p {
+  font-size: 1.4rem;
+  color: rgba(255,255,255,0.9);
+  margin-bottom: 2rem;
+  line-height: 1.8;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.carousel-image {
+  position: absolute;
+  left: calc(50% + 300px);
+  width: 300px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.carousel-image img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* 이미지가 없는 슬라이드의 텍스트 위치 조정 */
+.slide-content:not(:has(.carousel-image)) .slide-text {
+  left: 0;
+}
+
+.slide-btn {
+  display: inline-block;
+  padding: 1rem 2rem;
+  background: linear-gradient(to right, var(--primary), var(--accent));
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 1.1rem;
+  transition: all 0.3s ease;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+.slide-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+}
+
+.brand-name {
+  background: linear-gradient(to right, #6366f1, #06b6d4, #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+  display: inline-block;
+  padding: 0.2em 0;
+  line-height: 1.4;
+}
+
+.slide-title.brand-name {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 3rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(to right, #6366f1, #06b6d4, #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+}
+
+/* 반응형 스타일 */
+@media (max-width: 768px) {
+  .slide-title {
+    font-size: 2.2rem;
+    line-height: 1.3;
+    padding: 0.15em 0;
+  }
+  
+  .slide-text {
+    padding: 0.5em 0;
+  }
+
+  .slide-btn {
+    padding: 0.8rem 1.6rem;
+    font-size: 1rem;
+  }
+
+  .carousel-image {
+    position: static;
+    width: 200px;
+    margin: 0 auto;
+    transform: none;
+  }
+
+  .content-wrapper {
+    flex-direction: column;
+    padding: 0 1rem;
+  }
+
+  .slide-text {
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 1rem;
+  }
+}
+
+:deep(.swiper-pagination-bullet) {
+  width: 12px;
+  height: 12px;
+  background: var(--primary);
+  opacity: 0.5;
+}
+
+:deep(.swiper-pagination-bullet-active) {
+  opacity: 1;
+  background: var(--secondary);
+}
+
+:deep(.swiper-button-prev),
+:deep(.swiper-button-next) {
+  color: var(--primary);
+  background: rgba(255,255,255,0.2);
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+:deep(.swiper-button-prev:hover),
+:deep(.swiper-button-next:hover) {
+  background: rgba(255,255,255,0.3);
+}
+
+:deep(.swiper-button-prev:after),
+:deep(.swiper-button-next:after) {
+  font-size: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .slide-content {
+    flex-direction: column;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .slide-text {
+    margin-bottom: 2rem;
+  }
+
+  .slide-text h2 {
+    font-size: 2.5rem;
+  }
+
+  .slide-text p {
+    font-size: 1.1rem;
+  }
+
+  .slide-image {
+    max-width: 100%;
+    height: 50%;
+  }
+
+  .carousel-section {
+    /* height: 400px; */
+    min-height : 700px;
+    height : auto;
+  }
+
+  .slide-title.brand-name {
+    font-size: 2.5rem;
+  }
+
+  .hero-title {
+    font-size: 2.5rem !important;
+  }
+}
+
+/* 히어로 슬라이드 스타일 추가 */
+.hero-slide {
+  background: var(--darker-bg);
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+}
+
+.hero-content {
+  max-width: 800px;
+  text-align: center;
+}
+
+.hero-title {
+  font-size: 4rem !important;
+  margin-bottom: 2rem !important;
+  font-family: 'Great Vibes', cursive;
+  background: linear-gradient(to right, var(--primary), var(--secondary), var(--accent)) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+}
+
+/* 상단 로고 스타일 */
+.brand-logo {
+  text-align: center;
+  padding: 2rem 0;
+  background: linear-gradient(to right, var(--darker-bg), var(--darker-bg));
+}
+
+.brand-logo h1 {
+  font-family: 'Great Vibes', cursive;
+  font-size: 4rem;
+  color: #ffffff;
+  margin: 0;
+  text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+  display: inline-block;
+  padding-right: 4px;
+}
+
+.brand-logo .writing-text {
+  color: #ffffff;
+}
+
+.brand-logo .writing-text span {
+  color: #ffffff;
+}
+
+.content-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.slide-text {
+  width: 600px;
+  text-align: center;
+  z-index: 2;
+  margin: 0 auto;
+}
+
+.carousel-image {
+  position: absolute;
+  left: calc(50% + 300px);
+  width: 300px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.carousel-image img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* 반응형 스타일 */
+@media (max-width: 768px) {
+  .content-wrapper {
+    flex-direction: column;
+    padding: 0 1rem;
+  }
+
+  .slide-text {
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 1rem;
+  }
+
+  .carousel-image {
+    position: static;
+    width: 200px;
+    margin: 0 auto;
+    transform: none;
   }
 }
 </style> 
