@@ -29,8 +29,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     def validate_age(self, value):
         """age 필드 검증"""
-        if value is not None and (value < 18 or value > 100):
-            raise serializers.ValidationError("나이는 18세 이상 100세 이하여야 합니다.")
+        if value is not None and (value < 0 or value > 200):
+            raise serializers.ValidationError("나이는 0세 이상 200세 이하여야 합니다.")
         return value
 
     def validate(self, attrs):
@@ -98,7 +98,31 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     """사용자 프로필 시리얼라이저"""
+    savings_type_display = serializers.CharField(source='get_savings_type_display', read_only=True)
+    
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'email', 'first_name', 'last_name', 'age', 'current_assets', 'salary', 'date_joined')
-        read_only_fields = ('id', 'username', 'date_joined') 
+        fields = (
+            'id', 'username', 'email', 'first_name', 'last_name', 
+            'age', 'current_assets', 'salary', 'savings_type', 'savings_type_display', 
+            'main_bank', 'date_joined'
+        )
+        read_only_fields = ('id', 'username', 'date_joined')
+        
+    def validate_current_assets(self, value):
+        """current_assets 필드 검증"""
+        if value is not None and value < 0:
+            raise serializers.ValidationError("현재 자산은 0 이상이어야 합니다.")
+        return value
+
+    def validate_salary(self, value):
+        """salary 필드 검증"""
+        if value is not None and value < 0:
+            raise serializers.ValidationError("연봉은 0 이상이어야 합니다.")
+        return value
+
+    def validate_age(self, value):
+        """age 필드 검증"""
+        if value is not None and (value < 0 or value > 200):
+            raise serializers.ValidationError("나이는 0세 이상 200세 이하여야 합니다.")
+        return value 

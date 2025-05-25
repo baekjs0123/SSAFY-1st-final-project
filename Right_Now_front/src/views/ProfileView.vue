@@ -24,8 +24,13 @@
               <span class="info-value">{{ user?.email || '-' }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">나이</span>
-              <span class="info-value">{{ user?.age ? `${user.age}세` : '-' }}</span>
+              <div class="item-with-edit">
+                <div class="item-content">
+                  <span class="info-label">나이</span>
+                  <span class="info-value">{{ user?.age ? `${user.age}세` : '-' }}</span>
+                </div>
+                <button @click="editAge" class="edit-field-btn">수정하기</button>
+              </div>
             </div>
             <div class="info-item">
               <span class="info-label">가입일</span>
@@ -38,12 +43,46 @@
           <h3 class="section-title">재정 정보</h3>
           <div class="info-grid">
             <div class="info-item">
-              <span class="info-label">현재 자산</span>
-              <span class="info-value">{{ formatCurrency(user?.current_assets) }}</span>
+              <div class="item-with-edit">
+                <div class="item-content">
+                  <span class="info-label">현재 자산</span>
+                  <span class="info-value">{{ formatCurrency(user?.current_assets) }}</span>
+                </div>
+                <button @click="editCurrentAssets" class="edit-field-btn">수정하기</button>
+              </div>
             </div>
             <div class="info-item">
-              <span class="info-label">연봉</span>
-              <span class="info-value">{{ formatCurrency(user?.salary) }}</span>
+              <div class="item-with-edit">
+                <div class="item-content">
+                  <span class="info-label">연봉</span>
+                  <span class="info-value">{{ formatCurrency(user?.salary) }}</span>
+                </div>
+                <button @click="editSalary" class="edit-field-btn">수정하기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-section">
+          <h3 class="section-title">저축 정보</h3>
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="item-with-edit">
+                <div class="item-content">
+                  <span class="info-label">저축성향</span>
+                  <span class="info-value">{{ user?.savings_type_display || '-' }}</span>
+                </div>
+                <button @click="editSavingsType" class="edit-field-btn">수정하기</button>
+              </div>
+            </div>
+            <div class="info-item">
+              <div class="item-with-edit">
+                <div class="item-content">
+                  <span class="info-label">주거래 은행</span>
+                  <span class="info-value">{{ user?.main_bank || '-' }}</span>
+                </div>
+                <button @click="editMainBank" class="edit-field-btn">수정하기</button>
+              </div>
             </div>
           </div>
         </div>
@@ -115,16 +154,9 @@
       </div>
 
       <div class="action-buttons">
-        <router-link to="/profile/edit" class="edit-btn">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
-          </svg>
-          프로필 수정
-        </router-link>
-        
         <router-link to="/change-password" class="password-btn">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1721.75 8.25z" />
           </svg>
           비밀번호 변경
         </router-link>
@@ -135,6 +167,107 @@
           </svg>
           로그아웃
         </button>
+      </div>
+    </div>
+
+    <!-- 수정 모달 -->
+    <div v-if="showModal" class="modal-overlay" @click="closeModal">
+      <div class="modal-content" @click.stop>
+        <div class="modal-header">
+          <h3>{{ modalTitle }}</h3>
+          <button @click="closeModal" class="close-btn">&times;</button>
+        </div>
+        
+        <div class="modal-body">
+          <!-- 일반 입력 필드 -->
+          <div v-if="modalType === 'age' || modalType === 'current_assets' || modalType === 'salary'">
+            <label class="input-label">
+              {{ modalType === 'age' ? '나이' : modalType === 'current_assets' ? '현재 자산' : '연봉' }}
+            </label>
+            
+            <!-- 나이 입력 -->
+            <div v-if="modalType === 'age'">
+              <input
+                v-model="editValue"
+                type="number"
+                placeholder="나이를 입력하세요"
+                class="input-field"
+                min="0"
+                max="200"
+              />
+              <div class="input-help">
+                0세부터 200세까지 입력 가능합니다
+              </div>
+            </div>
+            
+            <!-- 금액 입력 (현재 자산, 연봉) -->
+            <div v-else class="amount-input-container">
+              <div class="amount-input-wrapper">
+                <input
+                  v-model="formattedEditValue"
+                  @input="handleAmountInput"
+                  type="text"
+                  placeholder="금액을 입력하세요"
+                  class="input-field amount-input"
+                />
+                <div class="amount-controls">
+                  <button @click="adjustValue(true)" class="amount-btn up-btn" type="button">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5" />
+                    </svg>
+                  </button>
+                  <button @click="adjustValue(false)" class="amount-btn down-btn" type="button">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="korean-won-display">
+                {{ koreanWonDisplay }}
+              </div>
+              <div class="input-help">
+                화살표 버튼으로 50만원 단위로 조정할 수 있습니다
+              </div>
+            </div>
+          </div>
+
+          <!-- 저축성향 선택 -->
+          <div v-else-if="modalType === 'savings_type'">
+            <label class="input-label">저축성향</label>
+            <div class="radio-group">
+              <label
+                v-for="option in savingsTypeOptions"
+                :key="option.value"
+                class="radio-item"
+              >
+                <input
+                  type="radio"
+                  v-model="selectedSavingsType"
+                  :value="option.value"
+                  class="radio-input"
+                />
+                <span class="radio-label">{{ option.label }}</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 은행 선택 -->
+          <div v-else-if="modalType === 'main_bank'">
+            <label class="input-label">주거래 은행</label>
+            <select v-model="editValue" class="select-field">
+              <option value="">은행을 선택하세요</option>
+              <option v-for="bank in banks" :key="bank" :value="bank">
+                {{ bank }}
+              </option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button @click="closeModal" class="cancel-btn">취소</button>
+          <button @click="saveEdit" class="save-btn">저장</button>
+        </div>
       </div>
     </div>
   </div>
@@ -172,6 +305,21 @@ const subscriptions = ref([])
 const loading = ref(false)
 const chartKey = ref(0)
 
+// 모달 관련 상태
+const showModal = ref(false)
+const modalType = ref('')
+const modalTitle = ref('')
+const editValue = ref('')
+const banks = ref([])
+const selectedSavingsType = ref('')
+
+// 저축성향 옵션
+const savingsTypeOptions = [
+  { value: 'frugal', label: '알뜰형' },
+  { value: 'challenge', label: '도전형' },
+  { value: 'steady', label: '성실형' }
+]
+
 const formatDate = (dateString) => {
   if (!dateString) return '-'
   const date = new Date(dateString)
@@ -194,6 +342,16 @@ const handleLogout = async () => {
   if (confirm('로그아웃 하시겠습니까?')) {
     await authStore.logout()
     router.push('/')
+  }
+}
+
+// 은행 목록 조회
+const fetchBanks = async () => {
+  try {
+    const response = await axios.get('http://localhost:8000/accounts/banks/')
+    banks.value = response.data.banks
+  } catch (error) {
+    console.error('은행 목록 조회 오류:', error)
   }
 }
 
@@ -338,6 +496,259 @@ watch(subscriptions, () => {
   chartKey.value += 1
 }, { deep: true })
 
+// 개별 필드 수정 함수들
+const editAge = () => {
+  modalType.value = 'age'
+  modalTitle.value = '나이 수정'
+  editValue.value = user.value?.age || ''
+  showModal.value = true
+}
+
+const editCurrentAssets = () => {
+  modalType.value = 'current_assets'
+  modalTitle.value = '현재 자산 수정'
+  editValue.value = user.value?.current_assets?.toString() || '0'
+  showModal.value = true
+}
+
+const editSalary = () => {
+  modalType.value = 'salary'
+  modalTitle.value = '연봉 수정'
+  editValue.value = user.value?.salary?.toString() || '0'
+  showModal.value = true
+}
+
+const editSavingsType = () => {
+  modalType.value = 'savings_type'
+  modalTitle.value = '저축성향 수정'
+  selectedSavingsType.value = user.value?.savings_type || ''
+  showModal.value = true
+}
+
+const editMainBank = async () => {
+  modalType.value = 'main_bank'
+  modalTitle.value = '주거래 은행 수정'
+  await fetchBanks()
+  editValue.value = user.value?.main_bank || ''
+  showModal.value = true
+}
+
+// 금액 입력 핸들러
+const handleAmountInput = (event) => {
+  const value = event.target.value
+  const cleanValue = removeCommas(value)
+  // 숫자만 허용하고 9999조9999억9999만9999원 이상 제한
+  if (/^\d*$/.test(cleanValue)) {
+    const numValue = parseInt(cleanValue) || 0
+    // 9999조9999억9999만9999원 이상이면 제한
+    if (numValue > 9999999999999999) {
+      editValue.value = '9999999999999999'
+      event.target.value = formatNumber('9999999999999999')
+      alert('9999조9999억9999만9999원을 초과할 수 없습니다.')
+    } else {
+      editValue.value = cleanValue
+    }
+  } else {
+    // 숫자가 아닌 문자가 입력되면 원래 값으로 복원
+    event.target.value = formatNumber(editValue.value)
+  }
+}
+
+// 모달 닫기
+const closeModal = () => {
+  showModal.value = false
+  modalType.value = ''
+  modalTitle.value = ''
+  editValue.value = ''
+  selectedSavingsType.value = ''
+}
+
+// 수정 저장
+const saveEdit = async () => {
+  if (modalType.value === 'age' && !editValue.value) {
+    alert('나이를 입력해주세요.')
+    return
+  }
+
+  if (modalType.value === 'age' && editValue.value) {
+    const age = parseInt(editValue.value)
+    if (age < 0 || age > 200) {
+      alert('나이는 0세 이상 200세 이하여야 합니다.')
+      return
+    }
+  }
+
+  if ((modalType.value === 'current_assets' || modalType.value === 'salary') && !editValue.value) {
+    alert('금액을 입력해주세요.')
+    return
+  }
+
+  if (modalType.value === 'savings_type' && !selectedSavingsType.value) {
+    alert('저축성향을 선택해주세요.')
+    return
+  }
+
+  try {
+    let endpoint = ''
+    let data = {}
+
+    switch (modalType.value) {
+      case 'age':
+        endpoint = 'http://localhost:8000/accounts/profile/age/'
+        data = { age: parseInt(editValue.value) }
+        break
+      case 'current_assets':
+        endpoint = 'http://localhost:8000/accounts/profile/current-assets/'
+        data = { current_assets: parseInt(removeCommas(editValue.value)) }
+        break
+      case 'salary':
+        endpoint = 'http://localhost:8000/accounts/profile/salary/'
+        data = { salary: parseInt(removeCommas(editValue.value)) }
+        break
+      case 'savings_type':
+        endpoint = 'http://localhost:8000/accounts/profile/savings-type/'
+        data = { savings_type: selectedSavingsType.value }
+        break
+      case 'main_bank':
+        endpoint = 'http://localhost:8000/accounts/profile/main-bank/'
+        data = { main_bank: editValue.value }
+        break
+    }
+
+    const response = await axios.patch(endpoint, data, {
+      headers: {
+        'Authorization': `Bearer ${authStore.accessToken}`,
+        'Content-Type': 'application/json'
+      }
+    })
+
+    if (response.status === 200) {
+      alert(response.data.message)
+      // 프로필 정보 다시 로드
+      const result = await authStore.fetchUserProfile()
+      if (result.success) {
+        user.value = result.user
+        // 테스트를 위한 임시 데이터 (실제 DB에 저장되지 않은 경우)
+        if (!user.value.savings_type_display) {
+          user.value.savings_type_display = user.value.savings_type ? 
+            savingsTypeOptions.find(opt => opt.value === user.value.savings_type)?.label : '-'
+        }
+      }
+      closeModal()
+    }
+  } catch (error) {
+    console.error('수정 오류:', error)
+    if (error.response?.data?.error) {
+      alert(error.response.data.error)
+    } else {
+      alert('수정 중 오류가 발생했습니다.')
+    }
+  }
+}
+
+// 숫자 포맷팅 함수 (3자리마다 쉼표)
+const formatNumber = (num) => {
+  if (!num) return ''
+  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+// 쉼표 제거 함수
+const removeCommas = (str) => {
+  return str.replace(/,/g, '')
+}
+
+// 원화 단위로 변환하는 함수
+const formatKoreanWon = (amount) => {
+  if (!amount || amount === 0) return '0원'
+  
+  const num = parseInt(amount)
+  
+  // 9999조9999억9999만9999원 초과 제한
+  if (num > 9999999999999999) return '9999조 9999억 9999만 9999원 초과'
+  
+  let result = ''
+  let remaining = num
+  
+  // 조 (10^12) - 9999조까지만
+  if (remaining >= 1000000000000) {
+    const 조수 = Math.floor(remaining / 1000000000000)
+    // 9999조를 초과하지 않도록 제한
+    const 실제조수 = Math.min(조수, 9999)
+    result += `${실제조수}조`
+    remaining = remaining % 1000000000000
+  }
+  
+  // 억 (10^8) - 9999억까지만
+  if (remaining >= 100000000) {
+    const 억수 = Math.floor(remaining / 100000000)
+    // 9999억을 초과하지 않도록 제한
+    const 실제억수 = Math.min(억수, 9999)
+    result += `${실제억수}억`
+    remaining = remaining % 100000000
+  }
+  
+  // 만 (10^4) - 9999만까지만
+  if (remaining >= 10000) {
+    const 만수 = Math.floor(remaining / 10000)
+    // 9999만을 초과하지 않도록 제한
+    const 실제만수 = Math.min(만수, 9999)
+    result += `${실제만수}만`
+    remaining = remaining % 10000
+  }
+  
+  // 나머지 (1~9999)
+  if (remaining > 0) {
+    // 9999를 초과하지 않도록 제한
+    const 실제나머지 = Math.min(remaining, 9999)
+    result += `${실제나머지}`
+  }
+  
+  return result + '원'
+}
+
+// 작은 숫자(1~9999)를 한국어로 변환 (만 단위 미만일 때만 사용)
+const formatSmallNumber = (num) => {
+  if (num === 0) return ''
+  
+  let result = ''
+  
+  const 천 = Math.floor(num / 1000)
+  const 백 = Math.floor((num % 1000) / 100)
+  const 십 = Math.floor((num % 100) / 10)
+  const 일 = num % 10
+  
+  if (천 > 0) result += `${천}천`
+  if (백 > 0) result += `${백}백`
+  if (십 > 0) result += `${십}십`
+  if (일 > 0) result += `${일}`
+  
+  return result
+}
+
+// 입력값 변화 감지를 위한 computed
+const formattedEditValue = computed(() => {
+  return formatNumber(removeCommas(editValue.value))
+})
+
+const koreanWonDisplay = computed(() => {
+  const cleanValue = removeCommas(editValue.value)
+  return formatKoreanWon(cleanValue)
+})
+
+// 50만원 단위로 증가/감소
+const adjustValue = (increment) => {
+  const currentValue = parseInt(removeCommas(editValue.value)) || 0
+  let newValue = Math.max(0, currentValue + (increment ? 500000 : -500000))
+  
+  // 9999조9999억9999만9999원 이상이면 제한
+  if (newValue > 9999999999999999) {
+    newValue = 9999999999999999
+    alert('9999조9999억9999만9999원을 초과할 수 없습니다.')
+  }
+  
+  editValue.value = newValue.toString()
+}
+
 onMounted(async () => {
   if (authStore.isAuthenticated) {
     const result = await authStore.fetchUserProfile()
@@ -449,6 +860,39 @@ onMounted(async () => {
   border-color: rgba(99, 102, 241, 0.3);
 }
 
+.item-with-edit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.item-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1;
+}
+
+.edit-field-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin-left: 12px;
+}
+
+.edit-field-btn:hover {
+  background: linear-gradient(135deg, #059669, #047857);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
 .info-label {
   font-weight: 500;
   color: var(--text-secondary);
@@ -458,7 +902,6 @@ onMounted(async () => {
 .info-value {
   font-weight: 600;
   color: var(--text-primary);
-  text-align: right;
 }
 
 .action-buttons {
@@ -467,7 +910,6 @@ onMounted(async () => {
   gap: 12px;
 }
 
-.edit-btn,
 .password-btn,
 .logout-btn {
   display: flex;
@@ -484,11 +926,6 @@ onMounted(async () => {
   transition: all 0.3s ease;
 }
 
-.edit-btn {
-  background: linear-gradient(135deg, var(--primary), var(--accent));
-  color: white;
-}
-
 .password-btn {
   background: linear-gradient(135deg, var(--secondary), #0891b2);
   color: white;
@@ -499,14 +936,12 @@ onMounted(async () => {
   color: white;
 }
 
-.edit-btn:hover,
 .password-btn:hover,
 .logout-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
 }
 
-.edit-btn svg,
 .password-btn svg,
 .logout-btn svg {
   width: 20px;
@@ -675,6 +1110,237 @@ onMounted(async () => {
 .chart-container {
   height: 300px;
   position: relative;
+}
+
+/* 모달 스타일 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  background: linear-gradient(145deg, rgba(17, 24, 39, 0.95), rgba(31, 41, 55, 0.95));
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  border-radius: 16px;
+  padding: 0;
+  width: 90%;
+  max-width: 400px;
+  max-height: 80vh;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(75, 85, 99, 0.3);
+}
+
+.modal-header h3 {
+  color: var(--text-primary);
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.close-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.modal-body {
+  padding: 24px;
+}
+
+.input-label {
+  display: block;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.input-field,
+.select-field {
+  width: 100%;
+  padding: 12px 16px;
+  background: rgba(17, 24, 39, 0.6);
+  border: 1px solid rgba(75, 85, 99, 0.4);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+}
+
+.input-field:focus,
+.select-field:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.input-help {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.radio-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+.radio-item:hover {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.radio-input {
+  width: 16px;
+  height: 16px;
+  accent-color: #3b82f6;
+}
+
+.radio-label {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  padding: 20px 24px;
+  border-top: 1px solid rgba(75, 85, 99, 0.3);
+  background: rgba(17, 24, 39, 0.3);
+}
+
+.cancel-btn,
+.save-btn {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.cancel-btn {
+  background: rgba(75, 85, 99, 0.6);
+  color: var(--text-primary);
+}
+
+.cancel-btn:hover {
+  background: rgba(75, 85, 99, 0.8);
+}
+
+.save-btn {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  color: white;
+}
+
+.save-btn:hover {
+  background: linear-gradient(135deg, #2563eb, #1e40af);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+/* 금액 입력 관련 스타일 */
+.amount-input-container {
+  position: relative;
+}
+
+.amount-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.amount-input {
+  padding-right: 70px !important;
+}
+
+.amount-controls {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.amount-btn {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  border: none;
+  border-radius: 4px;
+  width: 24px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: white;
+}
+
+.amount-btn:hover {
+  background: linear-gradient(135deg, #4f46e5, #4338ca);
+  transform: scale(1.05);
+}
+
+.amount-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.korean-won-display {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.1));
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-top: 12px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: #10b981;
+  background-color: rgba(16, 185, 129, 0.05);
 }
 
 @media (max-width: 640px) {
