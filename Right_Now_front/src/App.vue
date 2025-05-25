@@ -1,6 +1,7 @@
 <script setup>
 import { RouterView } from 'vue-router'
 import NavBar from './components/NavBar.vue'
+import GlobalChatbot from './components/GlobalChatbot.vue'
 </script>
 
 <template>
@@ -9,6 +10,8 @@ import NavBar from './components/NavBar.vue'
     <main>
       <RouterView />
     </main>
+    <!-- 글로벌 챗봇 컴포넌트 -->
+    <GlobalChatbot />
   </div>
 </template>
 

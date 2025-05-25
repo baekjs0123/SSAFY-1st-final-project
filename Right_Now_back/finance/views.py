@@ -470,7 +470,6 @@ def check_subscription_status(request, product_type, product_code):
 
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
 def chatbot_recommend_products(request):
     """
     OpenAI API를 활용한 금융상품 추천 챗봇
@@ -489,41 +488,129 @@ def chatbot_recommend_products(request):
         user_info = request.data.get('user_info', {})
         conversation_history = request.data.get('conversation_history', [])
         
+        # 로그인된 사용자의 경우 프로필에서 정보 가져오기
+        profile_info = {}
+        if hasattr(request, 'user') and request.user.is_authenticated:
+            current_user = request.user
+            profile_info = {
+                'salary': current_user.salary,
+                'age': current_user.age,
+                'savings_type': current_user.savings_type,
+                'main_bank': current_user.main_bank,
+                'current_assets': current_user.current_assets
+            }
+            print(f"DEBUG: 사용자 {current_user.username}의 프로필 정보:")
+            print(f"  - 연봉: {current_user.salary}")
+            print(f"  - 나이: {current_user.age}")
+            print(f"  - 저축성향: {current_user.savings_type}")
+        else:
+            print("DEBUG: 인증되지 않은 사용자 또는 사용자 정보 없음")
+        
         if not user_message:
             return Response({
                 'error': '메시지가 필요합니다.'
             }, status=status.HTTP_400_BAD_REQUEST)
         
         # 현재 DB에 있는 금융상품 정보 조회
-        deposit_products = DepositProducts.objects.all()[:10]  # 성능을 위해 상위 10개만
-        saving_products = SavingProducts.objects.all()[:10]   # 성능을 위해 상위 10개만
-        
-        # 금융상품 정보를 텍스트로 변환
+        preferred_product_type = request.data.get('preferred_product_type')
         products_info = []
-        
-        for product in deposit_products:
-            options = product.depositoptions_set.all()[:3]  # 상위 3개 옵션만
-            product_text = f"""
-            예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-            가입대상: {product.join_member}
-            가입방법: {product.join_way}
-            우대조건: {product.spcl_cnd}
-            금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-            """
-            products_info.append(product_text)
-        
-        for product in saving_products:
-            options = product.savingoptions_set.all()[:3]  # 상위 3개 옵션만
-            product_text = f"""
-            적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-            가입대상: {product.join_member}
-            가입방법: {product.join_way}
-            우대조건: {product.spcl_cnd}
-            금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-            """
-            products_info.append(product_text)
-        
+
+        if preferred_product_type == 'deposit':
+            # 예금 상품만 조회
+            deposit_products = DepositProducts.objects.all()[:10]
+            saving_products = []
+            
+            for product in deposit_products:
+                options = product.depositoptions_set.all()[:3]
+                product_text = f"""
+                예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+                가입대상: {product.join_member}
+                가입방법: {product.join_way}
+                우대조건: {product.spcl_cnd}
+                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+                """
+                products_info.append(product_text)
+
+        elif preferred_product_type == 'saving':
+            # 적금 상품만 조회
+            deposit_products = []
+            saving_products = SavingProducts.objects.all()[:10]
+            
+            for product in saving_products:
+                options = product.savingoptions_set.all()[:3]
+                product_text = f"""
+                적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+                가입대상: {product.join_member}
+                가입방법: {product.join_way}
+                우대조건: {product.spcl_cnd}
+                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+                """
+                products_info.append(product_text)
+
+        else:
+            # 타입이 지정되지 않은 경우 모든 상품 조회
+            deposit_products = DepositProducts.objects.all()[:10]
+            saving_products = SavingProducts.objects.all()[:10]
+            
+            for product in deposit_products:
+                options = product.depositoptions_set.all()[:3]
+                product_text = f"""
+                예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+                가입대상: {product.join_member}
+                가입방법: {product.join_way}
+                우대조건: {product.spcl_cnd}
+                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+                """
+                products_info.append(product_text)
+            
+            for product in saving_products:
+                options = product.savingoptions_set.all()[:3]
+                product_text = f"""
+                적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+                가입대상: {product.join_member}
+                가입방법: {product.join_way}
+                우대조건: {product.spcl_cnd}
+                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+                """
+                products_info.append(product_text)
+
         products_context = '\n'.join(products_info)
+        
+        # 사용자 프로필에서 이미 확인된 정보들 확인
+        profile_salary = profile_info.get('salary')
+        user_salary = user_info.get('salary')
+        
+        has_valid_salary = False
+        if profile_salary and isinstance(profile_salary, (int, float)) and profile_salary >= 1000000:
+            has_valid_salary = True
+            print(f"DEBUG: 프로필에서 유효한 연봉 확인: {profile_salary:,}원")
+        elif user_salary and user_salary != '미확인':
+            has_valid_salary = True
+            print(f"DEBUG: 채팅에서 수집된 연봉 정보 확인: {user_salary}")
+        else:
+            print(f"DEBUG: 유효한 연봉 정보 없음 - 프로필: {profile_salary}, 채팅: {user_salary}")
+        
+        has_valid_age = profile_info.get('age') or (user_info.get('age') and user_info.get('age') != '미확인')
+        has_valid_savings_type = profile_info.get('savings_type') or (user_info.get('saving_type') and user_info.get('saving_type') != '미확인')
+        
+        # 정보 수집이 필요한 항목 목록 생성
+        info_to_collect = []
+        if not has_valid_salary:
+            info_to_collect.append("연봉/소득 (연 100만원 이상)")
+        if not (user_info.get('investment_type') and user_info.get('investment_type') != '미확인'):
+            info_to_collect.append("투자 성향 (공격적/중립/안정적)")
+        if not has_valid_savings_type:
+            info_to_collect.append("저축 성향 (단기/중기/장기)")
+        if not has_valid_age:
+            info_to_collect.append("나이")
+        if not (user_info.get('existing_products') and user_info.get('existing_products') != '미확인'):
+            info_to_collect.append("현재 가입된 금융상품 유형")
+        
+        info_collection_text = ""
+        if info_to_collect:
+            info_collection_text = f"다음 정보가 없다면 친근하게 질문하여 수집합니다: {', '.join(info_to_collect)}"
+        else:
+            info_collection_text = "사용자의 모든 기본 정보가 확인되었으므로 바로 맞춤형 상품을 추천합니다."
         
         # OpenAI API 호출을 위한 메시지 구성
         system_prompt = f"""
@@ -531,12 +618,7 @@ def chatbot_recommend_products(request):
         
         역할:
         1. 사용자의 금융 상황과 투자 성향을 파악하여 맞춤형 금융상품을 추천합니다.
-        2. 다음 정보가 없다면 친근하게 질문하여 수집합니다:
-           - 연봉/소득
-           - 투자 성향 (공격적/중립/안정적)
-           - 저축 성향 (단기/중기/장기)
-           - 나이
-           - 현재 가입된 금융상품 유형
+        2. {info_collection_text}
         
         추천 기준:
         - 안정적 성향: 예금 상품 위주, 높은 기본 금리
@@ -566,16 +648,27 @@ def chatbot_recommend_products(request):
                 "content": msg.get('text', '')
             })
         
-        # 사용자 정보가 있다면 컨텍스트에 추가
+        # 사용자 정보 컨텍스트 구성 (프로필 정보 + 채팅에서 수집된 정보)
         current_user_context = ""
-        if user_info:
+        
+        # 최종 사용자 정보 병합 (프로필 우선, 없으면 채팅에서 수집된 정보)
+        final_salary = profile_info.get('salary') or user_info.get('salary', '미확인')
+        final_age = profile_info.get('age') or user_info.get('age', '미확인')
+        final_savings_type = profile_info.get('savings_type') or user_info.get('saving_type', '미확인')
+        final_investment_type = user_info.get('investment_type', '미확인')
+        final_existing_products = user_info.get('existing_products', '미확인')
+        final_main_bank = profile_info.get('main_bank', '미확인')
+        
+        if any([final_salary != '미확인', final_age != '미확인', final_savings_type != '미확인', 
+                final_investment_type != '미확인', final_existing_products != '미확인']):
             current_user_context = f"""
             현재 사용자 정보:
-            - 연봉: {user_info.get('salary', '미확인')}
-            - 투자성향: {user_info.get('investment_type', '미확인')}
-            - 저축성향: {user_info.get('saving_type', '미확인')}
-            - 나이: {user_info.get('age', '미확인')}
-            - 기존 가입상품: {user_info.get('existing_products', '미확인')}
+            - 연봉: {final_salary if final_salary != '미확인' else '미확인'}
+            - 투자성향: {final_investment_type}
+            - 저축성향: {final_savings_type}
+            - 나이: {final_age if final_age != '미확인' else '미확인'}
+            - 주거래은행: {final_main_bank}
+            - 기존 가입상품: {final_existing_products}
             """
         
         # 현재 사용자 메시지 추가
