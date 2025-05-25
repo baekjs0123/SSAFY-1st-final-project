@@ -147,6 +147,9 @@ API_KEY = env('API_KEY')
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID')
 GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET')
 
+# OpenAI API Key for financial product recommendation
+OPENAI_API_KEY = env('OPENAI_API_KEY', default='')
+
 # CORS 설정
 CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:5173',

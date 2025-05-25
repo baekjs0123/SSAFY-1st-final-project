@@ -85,9 +85,9 @@
       <div class="chatbot-pulse" v-if="!isChatbotOpen"></div>
     </div>
 
-    <!-- 챗봇 모달 -->
-    <div v-if="isChatbotOpen" class="chatbot-modal-overlay" @click="closeChatbot">
-      <div class="chatbot-modal" @click.stop>
+    <!-- 챗봇 플로팅 창 -->
+    <div v-if="isChatbotOpen" class="chatbot-floating-window">
+      <div class="chatbot-modal">
         <div class="chatbot-header">
           <div class="chatbot-title">
             <div class="chatbot-avatar">🤖</div>
@@ -119,6 +119,29 @@
                 <span></span>
                 <span></span>
               </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 추천 상품 목록 -->
+        <div v-if="showProductRecommendations" class="product-recommendations">
+          <div class="recommendations-header">
+            <h4>🎯 맞춤 추천 상품</h4>
+            <button @click="closeRecommendations" class="close-recommendations">×</button>
+          </div>
+          <div class="recommendations-list">
+            <div 
+              v-for="product in recommendedProducts" 
+              :key="product.code"
+              class="recommendation-item"
+              @click="viewProductDetail(product)"
+            >
+              <div class="product-type">
+                {{ product.type === 'deposit' ? '💰 예금' : '🏦 적금' }}
+              </div>
+              <div class="product-name">{{ product.name }}</div>
+              <div class="product-bank">{{ product.bank }}</div>
+              <div class="view-detail">자세히 보기 →</div>
             </div>
           </div>
         </div>
@@ -194,6 +217,19 @@ export default {
     const isTyping = ref(false)
     const messagesContainer = ref(null)
     const chatInputRef = ref(null)
+    
+    // 금융상품 추천을 위한 사용자 정보
+    const userInfo = ref({
+      salary: '',
+      investment_type: '',
+      saving_type: '',
+      age: '',
+      existing_products: ''
+    })
+    
+    // 추천 상품 관련 상태
+    const recommendedProducts = ref([])
+    const showProductRecommendations = ref(false)
 
     const loadKeywords = async () => {
       isKeywordLoading.value = true
@@ -338,17 +374,21 @@ export default {
       })
     }
 
-    // 챗봇 모달 열기/닫기
+    // 챗봇 플로팅 창 열기/닫기
     const openChatbot = () => {
       isChatbotOpen.value = true
       // 첫 방문 시 환영 메시지
       if (chatMessages.value.length === 0) {
         chatMessages.value.push({
           type: 'bot',
-          text: '안녕하세요! Right Now 금융 AI 상담사입니다. 🤖\n\n저는 금융 전문 AI로서 투자, 재테크, 보험, 대출 등에 대한 질문에 답변해드릴 수 있어요!\n\n무엇이든 궁금한 점이 있으시면 언제든 물어보세요! 💡',
+          text: '안녕하세요! Right Now 금융 AI 상담사입니다. 🤖\n\n저는 금융 전문 AI로서 투자, 재테크, 보험, 대출 등에 대한 질문에 답변해드릴 수 있어요!\n\n💡 **새로운 기능**: 이제 여러분의 상황에 맞는 **맞춤형 금융상품 추천**도 받으실 수 있습니다!\n\n"금융상품 추천해줘" 또는 "적금 추천" 같은 말씀을 해주시면, 맞춤형 상품을 추천해드릴게요! 💰',
           timestamp: new Date()
         })
       }
+      
+      // 화면 크기에 따른 위치 조정
+      adjustChatbotPosition()
+      
       // 다음 틱에서 포커스 설정
       setTimeout(() => {
         if (chatInputRef.value) {
@@ -357,12 +397,44 @@ export default {
         scrollToBottom()
       }, 100)
     }
+    
+    // 챗봇 위치 조정 (화면 밖으로 나가지 않도록)
+    const adjustChatbotPosition = () => {
+      // 뷰포트 높이 확인 후 동적 조정
+      const viewportHeight = window.innerHeight
+      const viewportWidth = window.innerWidth
+      
+      // 모바일에서 특별 처리
+      if (viewportWidth <= 768) {
+        // 작은 화면에서는 CSS 미디어 쿼리로 처리
+        return
+      }
+      
+      // 데스크톱에서 챗봇이 화면을 벗어나지 않도록 체크
+      const chatbotHeight = Math.min(550, viewportHeight - 200)
+      const minBottomSpace = 180
+      
+      if (chatbotHeight + minBottomSpace > viewportHeight) {
+        // 화면이 너무 작으면 bottom 위치를 조정
+        document.documentElement.style.setProperty('--chatbot-bottom', '20px')
+      } else {
+        document.documentElement.style.setProperty('--chatbot-bottom', '180px')
+      }
+    }
 
     const closeChatbot = () => {
       isChatbotOpen.value = false
     }
+    
+    // 챗봇 외부 클릭 감지 (옵션)
+    const handleClickOutside = (event) => {
+      if (isChatbotOpen.value && !event.target.closest('.chatbot-floating-window') && !event.target.closest('.chatbot-floating-btn')) {
+        // 원한다면 외부 클릭시 닫기 (현재는 비활성화)
+        // closeChatbot()
+      }
+    }
 
-    // 메시지 전송
+    // 메시지 전송 (금융상품 추천 기능 포함)
     const sendMessage = async () => {
       if (!chatInput.value.trim() || isTyping.value) return
 
@@ -380,55 +452,95 @@ export default {
       isTyping.value = true
 
       try {
-        // OpenAI API 호출
-        const apiKey = import.meta.env.VITE_OPENAI_API_KEY
-        if (!apiKey) {
-          throw new Error('OpenAI API 키가 설정되지 않았습니다.')
-        }
+        // 금융상품 추천 키워드 감지
+        const recommendKeywords = ['추천', '상품', '예금', '적금', '저축', '투자', '금리', '은행']
+        const isProductRecommendationRequest = recommendKeywords.some(keyword => 
+          userMessage.includes(keyword)
+        )
 
-        const response = await axios.post('https://api.openai.com/v1/chat/completions', {
-          model: 'gpt-4o-mini',
-          messages: [
-            { 
-              role: 'system', 
-              content: `당신은 Right Now Finance의 친근한 금융 AI 상담사사입니다. 한국어로 대답하며, 다음 규칙을 따라주세요:
-              
-              1. 금융, 투자, 재테크, 보험, 대출, 저축, 주식, 부동산 등 금융 관련한 질문에는 친절하게 대답합니다.
-              2. 친근하고 이해하기 쉬운 말투로 설명해주세요.
-              3. 구체적인 투자 추천이나 금융 상품 추천은 피하고, 일반적인 정보와 가이드를 제공해주세요.
-              4. 답변은 3-4문단 이내로 간결하게 해주세요.
-              5. 금융 외 질문에는 "죄송하지만 금융 관련 질문에만 답변드릴 수 있습니다. 금융, 투자, 재테크 등에 대해 궁금한 점이 있으시면 언제든 물어보세요!" 라고 답변해주세요.
-              6. 이모지를 적절히 사용해서 친근감을 표현해주세요.` 
-            },
-            ...chatMessages.value.slice(-10).map(msg => ({
-              role: msg.type === 'user' ? 'user' : 'assistant',
-              content: msg.text
-            })),
-            { role: 'user', content: userMessage }
-          ],
-          temperature: 0.7,
-          max_tokens: 500
-        }, {
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-            'Content-Type': 'application/json'
+        if (isProductRecommendationRequest) {
+          // 백엔드 금융상품 추천 API 호출
+          const response = await axios.post('http://127.0.0.1:8000/finance/chatbot/recommend/', {
+            message: userMessage,
+            user_info: userInfo.value,
+            conversation_history: chatMessages.value.slice(-10)
+          })
+
+          const data = response.data
+          const botResponse = data.response
+          
+          // 봇 응답 추가
+          chatMessages.value.push({
+            type: 'bot',
+            text: botResponse,
+            timestamp: new Date()
+          })
+
+          // 추천 상품이 있으면 표시
+          if (data.recommended_products && data.recommended_products.length > 0) {
+            recommendedProducts.value = data.recommended_products
+            showProductRecommendations.value = true
           }
-        })
 
-        const botResponse = response.data.choices[0].message.content.trim()
-        
-        // 봇 응답 추가
-        chatMessages.value.push({
-          type: 'bot',
-          text: botResponse,
-          timestamp: new Date()
-        })
+        } else {
+          // 기존 일반 챗봇 로직 (OpenAI Direct API)
+          const apiKey = import.meta.env.VITE_OPENAI_API_KEY
+          if (!apiKey) {
+            throw new Error('OpenAI API 키가 설정되지 않았습니다.')
+          }
+
+          const response = await axios.post('https://api.openai.com/v1/chat/completions', {
+            model: 'gpt-4o-mini',
+            messages: [
+              { 
+                role: 'system', 
+                content: `당신은 Right Now Finance의 친근한 금융 AI 상담사입니다. 한국어로 대답하며, 다음 규칙을 따라주세요:
+                
+                1. 금융, 투자, 재테크, 보험, 대출, 저축, 주식, 부동산 등 금융 관련한 질문에는 친절하게 대답합니다.
+                2. 친근하고 이해하기 쉬운 말투로 설명해주세요.
+                3. 맞춤형 금융상품 추천이 필요하다면 "금융상품 추천해줘"라고 말해달라고 안내해주세요.
+                4. 답변은 3-4문단 이내로 간결하게 해주세요.
+                5. 금융 외 질문에는 "죄송하지만 금융 관련 질문에만 답변드릴 수 있습니다. 금융, 투자, 재테크 등에 대해 궁금한 점이 있으시면 언제든 물어보세요!" 라고 답변해주세요.
+                6. 이모지를 적절히 사용해서 친근감을 표현해주세요.` 
+              },
+              ...chatMessages.value.slice(-10).map(msg => ({
+                role: msg.type === 'user' ? 'user' : 'assistant',
+                content: msg.text
+              })),
+              { role: 'user', content: userMessage }
+            ],
+            temperature: 0.7,
+            max_tokens: 500
+          }, {
+            headers: {
+              'Authorization': `Bearer ${apiKey}`,
+              'Content-Type': 'application/json'
+            }
+          })
+
+          const botResponse = response.data.choices[0].message.content.trim()
+          
+          // 봇 응답 추가
+          chatMessages.value.push({
+            type: 'bot',
+            text: botResponse,
+            timestamp: new Date()
+          })
+        }
 
       } catch (error) {
         console.error('챗봇 응답 오류:', error)
+        
+        let errorMessage = '죄송합니다. 현재 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요. 🙏'
+        
+        // 백엔드 API 오류인 경우
+        if (error.response?.status === 500 && error.response?.data?.error?.includes('OpenAI API')) {
+          errorMessage = '죄송합니다. 금융상품 추천 서비스가 일시적으로 이용할 수 없습니다. 관리자에게 문의해주세요. 🔧'
+        }
+        
         chatMessages.value.push({
           type: 'bot',
-          text: '죄송합니다. 현재 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요. 🙏',
+          text: errorMessage,
           timestamp: new Date()
         })
       } finally {
@@ -441,6 +553,21 @@ export default {
           }
         }, 100)
       }
+    }
+    
+    // 추천 상품 상세보기
+    const viewProductDetail = (product) => {
+      if (product.type === 'deposit') {
+        window.open(`/deposit/${product.code}`, '_blank')
+      } else if (product.type === 'saving') {
+        window.open(`/saving/${product.code}`, '_blank')
+      }
+    }
+    
+    // 추천 상품 목록 닫기
+    const closeRecommendations = () => {
+      showProductRecommendations.value = false
+      recommendedProducts.value = []
     }
 
     // 메시지 시간 포맷팅
@@ -471,6 +598,9 @@ export default {
 
       // 키워드 로드
       loadKeywords()
+      
+      // 화면 크기 변경 시 챗봇 위치 조정
+      window.addEventListener('resize', adjustChatbotPosition)
       
       // 저장된 검색 결과 복원 (새로고침이 아닌 경우)
       const savedSearchData = localStorage.getItem('homeKeywordSearchResults')
@@ -508,6 +638,9 @@ export default {
     onUnmounted(() => {
       // 다른 페이지로 이동할 때 플래그 설정
       sessionStorage.setItem('navigatedFromOtherPage', 'true')
+      
+      // 이벤트 리스너 제거
+      window.removeEventListener('resize', adjustChatbotPosition)
     })
 
     return {
@@ -536,7 +669,14 @@ export default {
       sendMessage,
       formatMessageTime,
       scrollToBottom,
-      chatbotImg
+      chatbotImg,
+      userInfo,
+      recommendedProducts,
+      showProductRecommendations,
+      viewProductDetail,
+      closeRecommendations,
+      handleClickOutside,
+      adjustChatbotPosition
     };
   }
 }
@@ -1105,32 +1245,52 @@ export default {
   }
 }
 
-/* 챗봇 모달 스타일 */
-.chatbot-modal-overlay {
+/* 챗봇 플로팅 창 스타일 */
+.chatbot-floating-window {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  backdrop-filter: blur(5px);
+  bottom: var(--chatbot-bottom, 180px);
+  right: 30px;
+  z-index: 1200;
+  animation: slideUp 0.3s ease-out;
+  max-height: calc(100vh - 200px);
+  overflow: visible;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .chatbot-modal {
-  width: 90%;
-  max-width: 400px;
-  height: 600px;
+  width: 380px;
+  height: min(550px, calc(100vh - 200px));
+  max-height: calc(100vh - 200px);
   background: var(--darker-bg);
   border-radius: 20px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
   border: 1px solid rgba(99, 102, 241, 0.2);
+  position: relative;
+}
+
+.chatbot-modal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(145deg, rgba(99, 102, 241, 0.02), rgba(6, 182, 212, 0.02));
+  pointer-events: none;
+  border-radius: 20px;
 }
 
 .chatbot-header {
@@ -1140,6 +1300,22 @@ export default {
   align-items: center;
   justify-content: space-between;
   color: white;
+  position: relative;
+  z-index: 1;
+  cursor: move;
+  user-select: none;
+}
+
+.chatbot-header::after {
+  content: '⋮⋮';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  opacity: 0.3;
+  letter-spacing: 2px;
+  pointer-events: none;
 }
 
 .chatbot-title {
@@ -1196,6 +1372,7 @@ export default {
   flex-direction: column;
   gap: 16px;
   background: var(--darker-bg);
+  min-height: 0;
 }
 
 .chatbot-messages::-webkit-scrollbar {
@@ -1356,6 +1533,125 @@ export default {
   transform: none;
 }
 
+/* 추천 상품 스타일 */
+.product-recommendations {
+  background: rgba(99, 102, 241, 0.02);
+  border-top: 1px solid rgba(99, 102, 241, 0.1);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.1);
+  max-height: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.recommendations-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px 12px 20px;
+  background: var(--darker-bg);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.1);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.recommendations-header h4 {
+  margin: 0;
+  color: var(--primary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.close-recommendations {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+.close-recommendations:hover {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--primary);
+}
+
+.recommendations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.recommendations-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.recommendations-list::-webkit-scrollbar-track {
+  background: rgba(99, 102, 241, 0.05);
+  border-radius: 2px;
+}
+
+.recommendations-list::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 2px;
+}
+
+.recommendations-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
+}
+
+.recommendation-item {
+  background: white;
+  border: 1px solid rgba(99, 102, 241, 0.15);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #333;
+}
+
+.recommendation-item:hover {
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
+  transform: translateY(-1px);
+}
+
+.product-type {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+
+.product-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-bank {
+  font-size: 0.8rem;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.view-detail {
+  font-size: 0.75rem;
+  color: var(--primary);
+  font-weight: 500;
+}
+
 /* 모바일 반응형 */
 @media (max-width: 768px) {
   .chatbot-floating-btn {
@@ -1386,10 +1682,16 @@ export default {
     height: 70px;
   }
   
+  .chatbot-floating-window {
+    bottom: 80px;
+    right: 20px;
+    max-height: calc(100vh - 100px);
+  }
+  
   .chatbot-modal {
-    width: 95%;
-    height: 80vh;
-    max-height: 600px;
+    width: min(320px, calc(100vw - 40px));
+    height: min(480px, calc(100vh - 100px));
+    max-height: calc(100vh - 100px);
   }
   
   .chatbot-header {
@@ -1404,8 +1706,96 @@ export default {
     padding: 16px;
   }
   
-  .message-content {
-    max-width: 85%;
+  .product-recommendations {
+    max-height: 150px;
   }
-}
+  
+  .recommendations-header {
+    padding: 12px 16px 10px 16px;
+  }
+  
+  .recommendations-list {
+    padding: 10px 16px 12px 16px;
+  }
+  
+  .recommendation-item {
+    padding: 10px;
+  }
+  
+      .message-content {
+      max-width: 85%;
+    }
+  }
+  
+  /* 매우 작은 화면 (iPhone SE 등) */
+  @media (max-height: 600px) {
+    .chatbot-floating-window {
+      bottom: 60px;
+      max-height: calc(100vh - 80px);
+    }
+    
+    .chatbot-modal {
+      height: min(400px, calc(100vh - 80px));
+      max-height: calc(100vh - 80px);
+    }
+    
+    .chatbot-header {
+      padding: 15px;
+    }
+    
+    .chatbot-messages {
+      padding: 15px;
+    }
+    
+    .chatbot-input {
+      padding: 12px;
+    }
+    
+    .product-recommendations {
+      max-height: 120px;
+    }
+    
+    .recommendations-header {
+      padding: 10px 15px 8px 15px;
+    }
+    
+    .recommendations-list {
+      padding: 8px 15px 10px 15px;
+    }
+  }
+  
+  /* 가로 모드 모바일 */
+  @media (max-width: 768px) and (max-height: 500px) {
+    .chatbot-floating-window {
+      bottom: 20px;
+      right: 15px;
+      max-height: calc(100vh - 40px);
+    }
+    
+    .chatbot-modal {
+      width: min(280px, calc(100vw - 30px));
+      height: min(350px, calc(100vh - 40px));
+      max-height: calc(100vh - 40px);
+    }
+    
+    .product-recommendations {
+      max-height: 100px;
+    }
+    
+    .recommendations-header {
+      padding: 8px 12px 6px 12px;
+    }
+    
+    .recommendations-header h4 {
+      font-size: 0.9rem;
+    }
+    
+    .recommendations-list {
+      padding: 6px 12px 8px 12px;
+    }
+    
+    .recommendation-item {
+      padding: 8px;
+    }
+  }
 </style> 

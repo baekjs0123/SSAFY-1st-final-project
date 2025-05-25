@@ -13,6 +13,8 @@ from django.shortcuts import get_object_or_404
 
 import os
 import pandas as pd
+import openai
+import json
 
 # 정기예금 상품 목록 및 옵션 목록 저장 (모든 페이지 저장)
 @api_view(['GET'])
@@ -464,4 +466,225 @@ def check_subscription_status(request, product_type, product_code):
     except Exception as e:
         return Response({
             'error': f'가입 상태 확인 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def chatbot_recommend_products(request):
+    """
+    OpenAI API를 활용한 금융상품 추천 챗봇
+    사용자 정보를 기반으로 적절한 금융상품을 추천
+    """
+    try:
+        # OpenAI API 키 설정
+        openai_api_key = getattr(settings, 'OPENAI_API_KEY', None) or os.getenv('OPENAI_API_KEY')
+        if not openai_api_key:
+            return Response({
+                'error': 'OpenAI API 키가 설정되지 않았습니다.'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+        # 요청 데이터 파싱
+        user_message = request.data.get('message', '')
+        user_info = request.data.get('user_info', {})
+        conversation_history = request.data.get('conversation_history', [])
+        
+        if not user_message:
+            return Response({
+                'error': '메시지가 필요합니다.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 현재 DB에 있는 금융상품 정보 조회
+        deposit_products = DepositProducts.objects.all()[:10]  # 성능을 위해 상위 10개만
+        saving_products = SavingProducts.objects.all()[:10]   # 성능을 위해 상위 10개만
+        
+        # 금융상품 정보를 텍스트로 변환
+        products_info = []
+        
+        for product in deposit_products:
+            options = product.depositoptions_set.all()[:3]  # 상위 3개 옵션만
+            product_text = f"""
+            예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+            가입대상: {product.join_member}
+            가입방법: {product.join_way}
+            우대조건: {product.spcl_cnd}
+            금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+            """
+            products_info.append(product_text)
+        
+        for product in saving_products:
+            options = product.savingoptions_set.all()[:3]  # 상위 3개 옵션만
+            product_text = f"""
+            적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
+            가입대상: {product.join_member}
+            가입방법: {product.join_way}
+            우대조건: {product.spcl_cnd}
+            금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
+            """
+            products_info.append(product_text)
+        
+        products_context = '\n'.join(products_info)
+        
+        # OpenAI API 호출을 위한 메시지 구성
+        system_prompt = f"""
+        당신은 Right Now Finance의 전문적인 금융 AI 상담사입니다. 
+        
+        역할:
+        1. 사용자의 금융 상황과 투자 성향을 파악하여 맞춤형 금융상품을 추천합니다.
+        2. 다음 정보가 없다면 친근하게 질문하여 수집합니다:
+           - 연봉/소득
+           - 투자 성향 (공격적/중립/안정적)
+           - 저축 성향 (단기/중기/장기)
+           - 나이
+           - 현재 가입된 금융상품 유형
+        
+        추천 기준:
+        - 안정적 성향: 예금 상품 위주, 높은 기본 금리
+        - 중립적 성향: 예금과 적금 균형 추천
+        - 공격적 성향: 적금 상품 위주, 우대조건 활용 가능한 상품
+        - 고소득자: 우대조건이 좋은 상품
+        - 저소득자: 가입 조건이 관대한 상품
+        
+        답변 스타일:
+        - 친근하고 이해하기 쉬운 한국어 사용
+        - 구체적인 상품명과 은행명 제시
+        - 추천 근거를 명확히 설명
+        - 3-4개 문단으로 간결하게 답변
+        - 이모지 적절히 활용
+        
+        현재 이용 가능한 금융상품:
+        {products_context}
+        """
+        
+        # 대화 히스토리와 함께 메시지 구성
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        # 대화 히스토리 추가 (최근 10개만)
+        for msg in conversation_history[-10:]:
+            messages.append({
+                "role": "user" if msg.get('type') == 'user' else "assistant",
+                "content": msg.get('text', '')
+            })
+        
+        # 사용자 정보가 있다면 컨텍스트에 추가
+        current_user_context = ""
+        if user_info:
+            current_user_context = f"""
+            현재 사용자 정보:
+            - 연봉: {user_info.get('salary', '미확인')}
+            - 투자성향: {user_info.get('investment_type', '미확인')}
+            - 저축성향: {user_info.get('saving_type', '미확인')}
+            - 나이: {user_info.get('age', '미확인')}
+            - 기존 가입상품: {user_info.get('existing_products', '미확인')}
+            """
+        
+        # 현재 사용자 메시지 추가
+        user_message_with_context = f"{current_user_context}\n\n사용자 질문: {user_message}"
+        messages.append({"role": "user", "content": user_message_with_context})
+        
+        # OpenAI API 호출
+        client = openai.OpenAI(api_key=openai_api_key)
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            temperature=0.7,
+            max_tokens=800
+        )
+        
+        bot_response = response.choices[0].message.content.strip()
+        
+        return Response({
+            'response': bot_response,
+            'requires_user_info': _analyze_if_needs_user_info(bot_response),
+            'recommended_products': _extract_recommended_products(bot_response, deposit_products, saving_products)
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': f'챗봇 응답 생성 중 오류가 발생했습니다: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+def _analyze_if_needs_user_info(response_text):
+    """응답에서 사용자 정보가 더 필요한지 분석"""
+    need_info_keywords = ['연봉', '나이', '투자성향', '저축성향', '소득', '가입상품', '궁금', '알려주세요', '물어']
+    return any(keyword in response_text for keyword in need_info_keywords)
+
+
+def _extract_recommended_products(response_text, deposit_products, saving_products):
+    """응답에서 추천된 상품들을 추출"""
+    recommended = []
+    
+    # 예금 상품 매칭
+    for product in deposit_products:
+        if product.fin_prdt_nm in response_text or product.kor_co_nm in response_text:
+            recommended.append({
+                'type': 'deposit',
+                'code': product.fin_prdt_cd,
+                'name': product.fin_prdt_nm,
+                'bank': product.kor_co_nm
+            })
+    
+    # 적금 상품 매칭
+    for product in saving_products:
+        if product.fin_prdt_nm in response_text or product.kor_co_nm in response_text:
+            recommended.append({
+                'type': 'saving',
+                'code': product.fin_prdt_cd,
+                'name': product.fin_prdt_nm,
+                'bank': product.kor_co_nm
+            })
+    
+    return recommended
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def get_financial_products_summary(request):
+    """
+    챗봇이 참조할 수 있는 금융상품 요약 정보 제공
+    """
+    try:
+        # 예금 상품 요약
+        deposit_summary = []
+        deposits = DepositProducts.objects.all()[:20]  # 상위 20개
+        
+        for product in deposits:
+            best_option = product.depositoptions_set.order_by('-intr_rate2').first()
+            if best_option:
+                deposit_summary.append({
+                    'name': product.fin_prdt_nm,
+                    'bank': product.kor_co_nm,
+                    'code': product.fin_prdt_cd,
+                    'max_rate': best_option.intr_rate2,
+                    'join_member': product.join_member,
+                    'spcl_cnd': product.spcl_cnd
+                })
+        
+        # 적금 상품 요약
+        saving_summary = []
+        savings = SavingProducts.objects.all()[:20]  # 상위 20개
+        
+        for product in savings:
+            best_option = product.savingoptions_set.order_by('-intr_rate2').first()
+            if best_option:
+                saving_summary.append({
+                    'name': product.fin_prdt_nm,
+                    'bank': product.kor_co_nm,
+                    'code': product.fin_prdt_cd,
+                    'max_rate': best_option.intr_rate2,
+                    'join_member': product.join_member,
+                    'spcl_cnd': product.spcl_cnd
+                })
+        
+        return Response({
+            'deposits': deposit_summary,
+            'savings': saving_summary,
+            'total_deposits': len(deposit_summary),
+            'total_savings': len(saving_summary)
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': f'상품 요약 정보 조회 중 오류가 발생했습니다: {str(e)}'
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
