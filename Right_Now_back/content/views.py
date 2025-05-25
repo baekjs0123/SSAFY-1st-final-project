@@ -19,6 +19,7 @@ class SavedVideoListCreateView(generics.ListCreateAPIView):
         return SavedVideo.objects.filter(user=self.request.user).order_by('-saved_at')
 
 
+
 class SavedVideoDeleteView(generics.DestroyAPIView):
     """나중에 볼 동영상 삭제"""
     serializer_class = SavedVideoSerializer
@@ -38,6 +39,7 @@ class ChannelSubscriptionListCreateView(generics.ListCreateAPIView):
             user=self.request.user, 
             status='active'
         ).order_by('-subscribed_at')
+
 
 
 class ChannelSubscriptionDeleteView(generics.DestroyAPIView):

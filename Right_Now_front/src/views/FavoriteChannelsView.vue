@@ -29,14 +29,14 @@
         v-for="subscription in favoriteChannels"
         :key="subscription.id"
         class="channel-item"
-        @click="goToChannel(subscription.channel.channel_id)"
+        @click="goToChannel(subscription)"
       >
         <div class="channel-meta">
           <!-- 채널 프로필 이미지 -->
           <img
-            v-if="subscription.channel.thumbnail_url"
-            :src="subscription.channel.thumbnail_url"
-            :alt="subscription.channel.name + ' 프로필'"
+            v-if="getChannelThumbnail(subscription)"
+            :src="getChannelThumbnail(subscription)"
+            :alt="getChannelName(subscription) + ' 프로필'"
             class="channel-avatar"
             @error="onImageError"
           />
@@ -44,12 +44,12 @@
             v-else
             class="channel-placeholder"
           >
-            {{ getInitial(subscription.channel.name) }}
+            {{ getInitial(getChannelName(subscription)) }}
           </div>
           
           <div>
-            <div class="channel-title">{{ subscription.channel.name }}</div>
-            <div class="channel-description">{{ subscription.channel.description || '설명 없음' }}</div>
+            <div class="channel-title">{{ getChannelName(subscription) }}</div>
+            <div class="channel-description">{{ getChannelDescription(subscription) }}</div>
             <div class="subscription-date">{{ formatDate(subscription.subscribed_at) }}</div>
           </div>
         </div>
@@ -88,6 +88,23 @@ const isUserAuthenticated = computed(() => {
 // ✅ 뒤로가기 기능
 const goBack = () => router.back()
 
+// 안전한 데이터 접근을 위한 헬퍼 함수들
+const getChannelThumbnail = (subscription) => {
+  return subscription?.channel?.thumbnail_url || null
+}
+
+const getChannelName = (subscription) => {
+  return subscription?.channel?.name || '채널 정보 없음'
+}
+
+const getChannelDescription = (subscription) => {
+  return subscription?.channel?.description || '설명 없음'
+}
+
+const getChannelId = (subscription) => {
+  return subscription?.channel?.channel_id || null
+}
+
 const getInitial = (title) => {
   return title?.charAt(0).toUpperCase() || '?'
 }
@@ -112,9 +129,12 @@ const formatDate = (dateString) => {
   })
 }
 
-const goToChannel = (channelId) => {
+const goToChannel = (subscription) => {
+  const channelId = getChannelId(subscription)
   if (channelId) {
     router.push({ name: 'ChannelDetail', params: { id: channelId } })
+  } else {
+    console.error('채널 ID가 없습니다:', subscription)
   }
 }
 
@@ -142,11 +162,50 @@ const loadSavedChannels = async () => {
   loading.value = true
   try {
     await youtubeStore.fetchChannelSubscriptions()
-    favoriteChannels.value = youtubeStore.favoriteChannels
-    console.log('✅ 구독 채널 로드 성공:', favoriteChannels.value.length)
+    
+    // 데이터 검증 및 필터링 - 더 강력한 타입 체크
+    let rawChannels = youtubeStore.favoriteChannels
+    
+    console.log('🔍 Store에서 가져온 구독 채널 데이터:', {
+      type: typeof rawChannels,
+      isArray: Array.isArray(rawChannels),
+      data: rawChannels
+    })
+    
+    // rawChannels가 배열이 아닌 경우 빈 배열로 초기화
+    if (!Array.isArray(rawChannels)) {
+      console.warn('⚠️ favoriteChannels가 배열이 아닙니다. 빈 배열로 초기화합니다.', rawChannels)
+      rawChannels = []
+    }
+    
+    favoriteChannels.value = rawChannels.filter(subscription => {
+      if (!subscription) return false
+      if (!subscription.id) return false
+      
+      // channel 객체가 없거나 필수 필드가 없으면 로그만 남기고 포함
+      if (!subscription.channel) {
+        console.warn('채널 데이터가 없는 항목:', subscription)
+        return true // 데이터는 표시하되 안전하게 처리
+      }
+      
+      if (!subscription.channel.channel_id) {
+        console.warn('채널 ID가 없는 항목:', subscription)
+        return true
+      }
+      
+      return true
+    })
+    
+    console.log('✅ 구독 채널 로드 성공:', {
+      total: rawChannels.length,
+      valid: favoriteChannels.value.length,
+      filtered: rawChannels.length - favoriteChannels.value.length
+    })
+    
     await fetchChannelThumbnails()
   } catch (error) {
     console.error('구독 채널 로딩 오류:', error)
+    favoriteChannels.value = []
   } finally {
     loading.value = false
   }
@@ -159,10 +218,15 @@ const fetchChannelThumbnails = async () => {
   console.log('채널 썸네일 정보 업데이트 시작')
   
   for (const subscription of favoriteChannels.value) {
-    const channelId = subscription.channel.channel_id
+    // 안전한 데이터 접근
+    const channelId = getChannelId(subscription)
+    if (!channelId) {
+      console.warn('채널 ID가 없어 썸네일 업데이트를 건너뜁니다:', subscription)
+      continue
+    }
     
     // 이미 썸네일이 있으면 스킵
-    if (subscription.channel.thumbnail_url) {
+    if (getChannelThumbnail(subscription)) {
       continue
     }
     
@@ -184,15 +248,15 @@ const fetchChannelThumbnails = async () => {
                                  channelData.snippet.thumbnails.medium?.url || 
                                  channelData.snippet.thumbnails.high?.url
             
-            if (thumbnailUrl) {
+            if (thumbnailUrl && subscription.channel) {
               subscription.channel.thumbnail_url = thumbnailUrl
-              console.log(`${subscription.channel.name} 채널 썸네일 업데이트됨`)
+              console.log(`${getChannelName(subscription)} 채널 썸네일 업데이트됨`)
             }
           }
         }
       }
     } catch (error) {
-      console.error(`채널 ${subscription.channel.name} 썸네일 가져오기 실패:`, error)
+      console.error(`채널 ${getChannelName(subscription)} 썸네일 가져오기 실패:`, error)
     }
   }
 }
