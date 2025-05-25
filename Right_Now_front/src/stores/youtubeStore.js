@@ -60,7 +60,8 @@ export const useYoutubeStore = defineStore('youtube', {
         
         if (response.ok) {
           const data = await response.json()
-          this.savedVideos = data
+          console.log('저장된 동영상 목록:', data.results)
+          this.savedVideos = data.results
         } else if (response.status === 401) {
           throw new Error('로그인이 필요합니다.')
         } else {
@@ -154,7 +155,7 @@ export const useYoutubeStore = defineStore('youtube', {
         
         if (response.ok) {
           const data = await response.json()
-          this.favoriteChannels = data
+          this.favoriteChannels = data.results
         } else if (response.status === 401) {
           throw new Error('로그인이 필요합니다.')
         } else {
