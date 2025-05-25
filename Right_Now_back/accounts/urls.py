@@ -17,4 +17,8 @@ urlpatterns = [
     path('change-password/', views.change_password, name='change_password'),
     path('google/login/', views.google_login, name='google_login'),
     path('google/callback/', views.google_callback, name='google_callback'),
+    
+    # 2단계 인증 관련 URL
+    path('verify-email/', views.verify_email_code, name='verify_email_code'),
+    path('resend-code/', views.resend_verification_code, name='resend_verification_code'),
 ] 
