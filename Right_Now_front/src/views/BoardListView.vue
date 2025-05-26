@@ -25,14 +25,24 @@
             placeholder="제목, 내용, 작성자 검색..." 
             class="search-input"
           >
-          <button @click="handleSearch" class="search-btn">🔍</button>
+          <!-- 글래스모피즘 검색 버튼 (퍼플 테마) -->
+          <div class="button-wrap board-theme">
+            <button @click="handleSearch">
+              <span>🔍</span>
+            </button>
+            <div class="button-shadow"></div>
+          </div>
         </div>
       </div>
 
       <div class="action-section">
-        <button v-if="authStore.isAuthenticated" @click="$router.push('/board/create')" class="write-btn">
-          ✏️ 글쓰기
-        </button>
+        <!-- 글래스모피즘 글쓰기 버튼 (퍼플 테마) -->
+        <div v-if="authStore.isAuthenticated" class="button-wrap write-theme">
+          <button @click="$router.push('/board/create')">
+            <span>✏️ 글쓰기</span>
+          </button>
+          <div class="button-shadow"></div>
+        </div>
       </div>
     </div>
 
@@ -302,32 +312,321 @@ onMounted(() => {
   min-width: 250px;
 }
 
-.search-btn {
-  padding: 10px 15px;
-  background: #3498db;
-  color: white;
-  border: none;
+/* ========== 글래스모피즘 검색 버튼 스타일 (퍼플 테마) ========== */
+
+/* CSS 커스텀 속성 정의 */
+@property --angle-1 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -75deg;
+}
+
+@property --angle-2 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -45deg;
+}
+
+/* 글래스모피즘 버튼 컨테이너 */
+.button-wrap {
+  position: relative;
+  z-index: 2;
+  border-radius: 999vw;
+  background: transparent;
+  pointer-events: none;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  margin-left: 8px;
+  min-width: 50px;
+  flex-shrink: 0;
+}
+
+/* 버튼 그림자 컨테이너 */
+.button-shadow {
+  --shadow-cuttoff-fix: 2em;
+  position: absolute;
+  width: calc(100% + var(--shadow-cuttoff-fix));
+  height: calc(100% + var(--shadow-cuttoff-fix));
+  top: calc(0% - var(--shadow-cuttoff-fix) / 2);
+  left: calc(0% - var(--shadow-cuttoff-fix) / 2);
+  filter: blur(clamp(2px, 0.125em, 12px));
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* 그림자 */
+.button-shadow::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: 999vw;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1));
+  width: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
+  height: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
+  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
+  left: calc(var(--shadow-cuttoff-fix) - 0.875em);
+  padding: 0.125em;
+  box-sizing: border-box;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  overflow: visible;
+  opacity: 1;
+}
+
+/* 버튼 기본 스타일 */
+.button-wrap button {
+  --border-width: clamp(1px, 0.0625em, 4px);
+  all: unset;
   cursor: pointer;
-  transition: background 0.3s;
+  position: relative;
+  pointer-events: auto;
+  z-index: 3;
+  background: linear-gradient(
+    -75deg,
+    rgba(255, 255, 255, 0.05),
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.05)
+  );
+  border-radius: 999vw;
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.25em 0.125em -0.125em rgba(0, 0, 0, 0.2),
+    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
+    0 0 0 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(clamp(1px, 0.125em, 4px));
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-.search-btn:hover {
-  background: #2980b9;
+.button-wrap button:hover {
+  transform: scale(0.975);
+  backdrop-filter: blur(0.01em);
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.15em 0.05em -0.1em rgba(0, 0, 0, 0.25),
+    0 0 0.05em 0.1em inset rgba(255, 255, 255, 0.5),
+    0 0 0 0 rgba(255, 255, 255, 1);
 }
 
-.write-btn {
-  padding: 12px 24px;
-  background: #27ae60;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: background 0.3s;
+/* 버튼 텍스트 */
+.button-wrap button span {
+  position: relative;
+  display: block;
+  user-select: none;
+  font-family: "Inter", sans-serif;
+  letter-spacing: -0.05em;
+  font-weight: 500;
+  font-size: 16px;
+  color: rgba(50, 50, 50, 1);
+  text-shadow: 0em 0.25em 0.05em rgba(0, 0, 0, 0.1);
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  padding-inline: 1em;
+  padding-block: 0.7em;
+  white-space: nowrap;
 }
 
-.write-btn:hover {
-  background: #229954;
+.button-wrap button:hover span {
+  text-shadow: 0.025em 0.025em 0.025em rgba(0, 0, 0, 0.12);
+}
+
+/* 퍼플 테마 전용 스타일 */
+.button-wrap.board-theme button {
+  background: linear-gradient(
+    -75deg,
+    rgba(147, 51, 234, 0.05),
+    rgba(147, 51, 234, 0.2),
+    rgba(147, 51, 234, 0.05)
+  );
+}
+
+.button-wrap.board-theme button span {
+  color: rgba(109, 40, 217, 1);
+}
+
+/* 텍스트 글로우 효과 */
+.button-wrap button span::after {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: 1;
+  width: calc(100% - var(--border-width));
+  height: calc(100% - var(--border-width));
+  top: calc(0% + var(--border-width) / 2);
+  left: calc(0% + var(--border-width) / 2);
+  box-sizing: border-box;
+  border-radius: 999vw;
+  overflow: clip;
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.5) 40% 50%,
+    rgba(255, 255, 255, 0) 55%
+  );
+  z-index: 3;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  background-repeat: no-repeat;
+  transition: background-position 500ms cubic-bezier(0.25, 1, 0.5, 1),
+    --angle-2 500ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.button-wrap.board-theme button span::after {
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(147, 51, 234, 0) 0%,
+    rgba(147, 51, 234, 0.5) 40% 50%,
+    rgba(147, 51, 234, 0) 55%
+  );
+}
+
+.button-wrap button:hover span::after {
+  background-position: 25% 50%;
+}
+
+.button-wrap button:active span::after {
+  background-position: 50% 15%;
+  --angle-2: -15deg;
+}
+
+/* 버튼 테두리 */
+.button-wrap button::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: 999vw;
+  width: calc(100% + var(--border-width));
+  height: calc(100% + var(--border-width));
+  top: calc(0% - var(--border-width) / 2);
+  left: calc(0% - var(--border-width) / 2);
+  padding: var(--border-width);
+  box-sizing: border-box;
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(0, 0, 0, 0.5),
+      rgba(0, 0, 0, 0) 5% 40%,
+      rgba(0, 0, 0, 0.5) 50%,
+      rgba(0, 0, 0, 0) 60% 95%,
+      rgba(0, 0, 0, 0.5)
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1),
+    --angle-1 500ms ease;
+  box-shadow: inset 0 0 0 calc(var(--border-width) / 2) rgba(255, 255, 255, 0.5);
+}
+
+.button-wrap.board-theme button::after {
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(147, 51, 234, 0.5),
+      rgba(147, 51, 234, 0) 5% 40%,
+      rgba(147, 51, 234, 0.5) 50%,
+      rgba(147, 51, 234, 0) 60% 95%,
+      rgba(147, 51, 234, 0.5)
+    ),
+    linear-gradient(180deg, rgba(147, 51, 234, 0.3), rgba(147, 51, 234, 0.3));
+}
+
+.button-wrap button:hover::after {
+  --angle-1: -125deg;
+}
+
+.button-wrap button:active::after {
+  --angle-1: -75deg;
+}
+
+/* 그림자 호버 효과 */
+.button-wrap:has(button:hover) .button-shadow {
+  filter: blur(clamp(2px, 0.0625em, 6px));
+  transition: filter 400ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.button-wrap:has(button:hover) .button-shadow::after {
+  top: calc(var(--shadow-cuttoff-fix) - 0.875em);
+  opacity: 1;
+}
+
+/* 3D 회전 효과 */
+.button-wrap:has(button:active) {
+  transform: rotate3d(1, 0, 0, 25deg);
+}
+
+.button-wrap:has(button:active) button {
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.125em 0.125em -0.125em rgba(0, 0, 0, 0.2),
+    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
+    0 0.225em 0.05em 0 rgba(0, 0, 0, 0.05),
+    0 0.25em 0 0 rgba(255, 255, 255, 0.75),
+    inset 0 0.25em 0.05em 0 rgba(0, 0, 0, 0.15);
+}
+
+.button-wrap:has(button:active) .button-shadow {
+  filter: blur(clamp(2px, 0.125em, 12px));
+}
+
+.button-wrap:has(button:active) .button-shadow::after {
+  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
+  opacity: 0.75;
+}
+
+.button-wrap:has(button:active) span {
+  text-shadow: 0.025em 0.25em 0.05em rgba(0, 0, 0, 0.12);
+}
+
+/* 모바일 디바이스 대응 */
+@media (hover: none) and (pointer: coarse) {
+  .button-wrap button span::after,
+  .button-wrap button:active span::after {
+    --angle-2: -45deg;
+  }
+  
+  .button-wrap button::after,
+  .button-wrap button:hover::after,
+  .button-wrap button:active::after {
+    --angle-1: -75deg;
+  }
+}
+
+/* 글쓰기 버튼을 위한 퍼플 테마 스타일 */
+.button-wrap.write-theme button {
+  background: linear-gradient(
+    -75deg,
+    rgba(147, 51, 234, 0.05),
+    rgba(147, 51, 234, 0.2),
+    rgba(147, 51, 234, 0.05)
+  );
+}
+
+.button-wrap.write-theme button span {
+  color: rgba(109, 40, 217, 1);
+  padding-inline: 1.5em;
+  padding-block: 0.8em;
+}
+
+.button-wrap.write-theme button span::after {
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(147, 51, 234, 0) 0%,
+    rgba(147, 51, 234, 0.5) 40% 50%,
+    rgba(147, 51, 234, 0) 55%
+  );
+}
+
+.button-wrap.write-theme button::after {
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(147, 51, 234, 0.5),
+      rgba(147, 51, 234, 0) 5% 40%,
+      rgba(147, 51, 234, 0.5) 50%,
+      rgba(147, 51, 234, 0) 60% 95%,
+      rgba(147, 51, 234, 0.5)
+    ),
+    linear-gradient(180deg, rgba(147, 51, 234, 0.3), rgba(147, 51, 234, 0.3));
 }
 
 .loading {

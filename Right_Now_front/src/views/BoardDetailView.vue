@@ -10,16 +10,28 @@
     <div v-else-if="board" class="board-content">
       <!-- 상단 네비게이션 -->
       <div class="nav-section">
-        <button @click="$router.push('/board')" class="back-btn">
-          ← 목록으로
-        </button>
+        <!-- 글래스모피즘 목록으로 버튼 (그레이 테마) -->
+        <div class="button-wrap back-theme">
+          <button @click="$router.push('/board')">
+            <span>← 목록으로</span>
+          </button>
+          <div class="button-shadow"></div>
+        </div>
         <div v-if="board.can_edit || board.can_delete" class="action-buttons">
-          <button v-if="board.can_edit" @click="editBoard" class="edit-btn">
-            ✏️ 수정
-          </button>
-          <button v-if="board.can_delete" @click="deleteBoard" class="delete-btn">
-            ✅ 삭제
-          </button>
+          <!-- 글래스모피즘 수정 버튼 (블루 테마) -->
+          <div v-if="board.can_edit" class="button-wrap edit-theme">
+            <button @click="editBoard">
+              <span>✏️ 수정</span>
+            </button>
+            <div class="button-shadow"></div>
+          </div>
+          <!-- 글래스모피즘 삭제 버튼 (레드 테마) -->
+          <div v-if="board.can_delete" class="button-wrap delete-theme">
+            <button @click="deleteBoard">
+              <span>✅ 삭제</span>
+            </button>
+            <div class="button-shadow"></div>
+          </div>
         </div>
       </div>
 
@@ -297,81 +309,358 @@ onMounted(() => {
   padding: 0 10px; /* 좌우 여백 추가 */
 }
 
-.back-btn {
-  padding: 12px 24px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  border-radius: 25px; /* 더 둥글게 */
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  gap: 5px;
+/* ========== 글래스모피즘 버튼 스타일 (게시글 상세 페이지) ========== */
+
+/* CSS 커스텀 속성 정의 */
+@property --angle-1 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -75deg;
 }
 
-.back-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+@property --angle-2 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -45deg;
+}
+
+/* 글래스모피즘 버튼 컨테이너 */
+.button-wrap {
+  position: relative;
+  z-index: 2;
+  border-radius: 999vw;
+  background: transparent;
+  pointer-events: none;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  min-width: 80px;
+  flex-shrink: 0;
+}
+
+/* 버튼 그림자 컨테이너 */
+.button-shadow {
+  --shadow-cuttoff-fix: 2em;
+  position: absolute;
+  width: calc(100% + var(--shadow-cuttoff-fix));
+  height: calc(100% + var(--shadow-cuttoff-fix));
+  top: calc(0% - var(--shadow-cuttoff-fix) / 2);
+  left: calc(0% - var(--shadow-cuttoff-fix) / 2);
+  filter: blur(clamp(2px, 0.125em, 12px));
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* 그림자 */
+.button-shadow::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: 999vw;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1));
+  width: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
+  height: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
+  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
+  left: calc(var(--shadow-cuttoff-fix) - 0.875em);
+  padding: 0.125em;
+  box-sizing: border-box;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  overflow: visible;
+  opacity: 1;
+}
+
+/* 버튼 기본 스타일 */
+.button-wrap button {
+  --border-width: clamp(1px, 0.0625em, 4px);
+  all: unset;
+  cursor: pointer;
+  position: relative;
+  pointer-events: auto;
+  z-index: 3;
+  background: linear-gradient(
+    -75deg,
+    rgba(255, 255, 255, 0.05),
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.05)
+  );
+  border-radius: 999vw;
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.25em 0.125em -0.125em rgba(0, 0, 0, 0.2),
+    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
+    0 0 0 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(clamp(1px, 0.125em, 4px));
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.button-wrap button:hover {
+  transform: scale(0.975);
+  backdrop-filter: blur(0.01em);
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.15em 0.05em -0.1em rgba(0, 0, 0, 0.25),
+    0 0 0.05em 0.1em inset rgba(255, 255, 255, 0.5),
+    0 0 0 0 rgba(255, 255, 255, 1);
+}
+
+/* 버튼 텍스트 */
+.button-wrap button span {
+  position: relative;
+  display: block;
+  user-select: none;
+  font-family: "Inter", sans-serif;
+  letter-spacing: -0.05em;
+  font-weight: 500;
+  font-size: 14px;
+  color: rgba(50, 50, 50, 1);
+  text-shadow: 0em 0.25em 0.05em rgba(0, 0, 0, 0.1);
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
+  padding-inline: 1.2em;
+  padding-block: 0.7em;
+  white-space: nowrap;
+}
+
+.button-wrap button:hover span {
+  text-shadow: 0.025em 0.025em 0.025em rgba(0, 0, 0, 0.12);
 }
 
 .action-buttons {
   display: flex;
-  gap: 15px; /* 버튼 간격 늘림 */
+  gap: 15px;
 }
 
-.edit-btn, .delete-btn {
-  padding: 12px 20px;
-  border: none;
-  border-radius: 25px; /* 더 둥글게 */
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+/* 그레이 테마 (목록으로 버튼) */
+.button-wrap.back-theme button {
+  background: linear-gradient(
+    -75deg,
+    rgba(107, 114, 128, 0.05),
+    rgba(107, 114, 128, 0.2),
+    rgba(107, 114, 128, 0.05)
+  );
 }
 
-.edit-btn {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  color: white;
+.button-wrap.back-theme button span {
+  color: rgba(55, 65, 81, 1);
 }
 
-.edit-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(79, 172, 254, 0.4);
+.button-wrap.back-theme button span::after {
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(107, 114, 128, 0) 0%,
+    rgba(107, 114, 128, 0.5) 40% 50%,
+    rgba(107, 114, 128, 0) 55%
+  );
 }
 
-.delete-btn {
-  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
-  color: white;
-  position: relative;
-  overflow: hidden;
+.button-wrap.back-theme button::after {
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(107, 114, 128, 0.5),
+      rgba(107, 114, 128, 0) 5% 40%,
+      rgba(107, 114, 128, 0.5) 50%,
+      rgba(107, 114, 128, 0) 60% 95%,
+      rgba(107, 114, 128, 0.5)
+    ),
+    linear-gradient(180deg, rgba(107, 114, 128, 0.3), rgba(107, 114, 128, 0.3));
 }
 
-.delete-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
+/* 블루 테마 (수정 버튼) */
+.button-wrap.edit-theme button {
+  background: linear-gradient(
+    -75deg,
+    rgba(59, 130, 246, 0.05),
+    rgba(59, 130, 246, 0.2),
+    rgba(59, 130, 246, 0.05)
+  );
 }
 
-.delete-btn::before {
-  content: '';
+.button-wrap.edit-theme button span {
+  color: rgba(29, 78, 216, 1);
+}
+
+.button-wrap.edit-theme button span::after {
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(59, 130, 246, 0) 0%,
+    rgba(59, 130, 246, 0.5) 40% 50%,
+    rgba(59, 130, 246, 0) 55%
+  );
+}
+
+.button-wrap.edit-theme button::after {
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(59, 130, 246, 0.5),
+      rgba(59, 130, 246, 0) 5% 40%,
+      rgba(59, 130, 246, 0.5) 50%,
+      rgba(59, 130, 246, 0) 60% 95%,
+      rgba(59, 130, 246, 0.5)
+    ),
+    linear-gradient(180deg, rgba(59, 130, 246, 0.3), rgba(59, 130, 246, 0.3));
+}
+
+/* 레드 테마 (삭제 버튼) */
+.button-wrap.delete-theme button {
+  background: linear-gradient(
+    -75deg,
+    rgba(239, 68, 68, 0.05),
+    rgba(239, 68, 68, 0.2),
+    rgba(239, 68, 68, 0.05)
+  );
+}
+
+.button-wrap.delete-theme button span {
+  color: rgba(185, 28, 28, 1);
+}
+
+.button-wrap.delete-theme button span::after {
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(239, 68, 68, 0) 0%,
+    rgba(239, 68, 68, 0.5) 40% 50%,
+    rgba(239, 68, 68, 0) 55%
+  );
+}
+
+.button-wrap.delete-theme button::after {
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(239, 68, 68, 0.5),
+      rgba(239, 68, 68, 0) 5% 40%,
+      rgba(239, 68, 68, 0.5) 50%,
+      rgba(239, 68, 68, 0) 60% 95%,
+      rgba(239, 68, 68, 0.5)
+    ),
+    linear-gradient(180deg, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.3));
+}
+
+/* 텍스트 글로우 효과 (공통) */
+.button-wrap button span::after {
+  content: "";
+  display: block;
   position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s ease;
+  z-index: 1;
+  width: calc(100% - var(--border-width));
+  height: calc(100% - var(--border-width));
+  top: calc(0% + var(--border-width) / 2);
+  left: calc(0% + var(--border-width) / 2);
+  box-sizing: border-box;
+  border-radius: 999vw;
+  overflow: clip;
+  background: linear-gradient(
+    var(--angle-2),
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.5) 40% 50%,
+    rgba(255, 255, 255, 0) 55%
+  );
+  z-index: 3;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  background-repeat: no-repeat;
+  transition: background-position 500ms cubic-bezier(0.25, 1, 0.5, 1),
+    --angle-2 500ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-.delete-btn:hover::before {
-  left: 100%;
+.button-wrap button:hover span::after {
+  background-position: 25% 50%;
+}
+
+.button-wrap button:active span::after {
+  background-position: 50% 15%;
+  --angle-2: -15deg;
+}
+
+/* 버튼 테두리 (공통) */
+.button-wrap button::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: 999vw;
+  width: calc(100% + var(--border-width));
+  height: calc(100% + var(--border-width));
+  top: calc(0% - var(--border-width) / 2);
+  left: calc(0% - var(--border-width) / 2);
+  padding: var(--border-width);
+  box-sizing: border-box;
+  background: conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(0, 0, 0, 0.5),
+      rgba(0, 0, 0, 0) 5% 40%,
+      rgba(0, 0, 0, 0.5) 50%,
+      rgba(0, 0, 0, 0) 60% 95%,
+      rgba(0, 0, 0, 0.5)
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1),
+    --angle-1 500ms ease;
+  box-shadow: inset 0 0 0 calc(var(--border-width) / 2) rgba(255, 255, 255, 0.5);
+}
+
+.button-wrap button:hover::after {
+  --angle-1: -125deg;
+}
+
+.button-wrap button:active::after {
+  --angle-1: -75deg;
+}
+
+/* 그림자 호버 효과 */
+.button-wrap:has(button:hover) .button-shadow {
+  filter: blur(clamp(2px, 0.0625em, 6px));
+  transition: filter 400ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.button-wrap:has(button:hover) .button-shadow::after {
+  top: calc(var(--shadow-cuttoff-fix) - 0.875em);
+  opacity: 1;
+}
+
+/* 3D 회전 효과 */
+.button-wrap:has(button:active) {
+  transform: rotate3d(1, 0, 0, 25deg);
+}
+
+.button-wrap:has(button:active) button {
+  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
+    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
+    0 0.125em 0.125em -0.125em rgba(0, 0, 0, 0.2),
+    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
+    0 0.225em 0.05em 0 rgba(0, 0, 0, 0.05),
+    0 0.25em 0 0 rgba(255, 255, 255, 0.75),
+    inset 0 0.25em 0.05em 0 rgba(0, 0, 0, 0.15);
+}
+
+.button-wrap:has(button:active) .button-shadow {
+  filter: blur(clamp(2px, 0.125em, 12px));
+}
+
+.button-wrap:has(button:active) .button-shadow::after {
+  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
+  opacity: 0.75;
+}
+
+.button-wrap:has(button:active) span {
+  text-shadow: 0.025em 0.25em 0.05em rgba(0, 0, 0, 0.12);
+}
+
+/* 모바일 디바이스 대응 */
+@media (hover: none) and (pointer: coarse) {
+  .button-wrap button span::after,
+  .button-wrap button:active span::after {
+    --angle-2: -45deg;
+  }
+  
+  .button-wrap button::after,
+  .button-wrap button:hover::after,
+  .button-wrap button:active::after {
+    --angle-1: -75deg;
+  }
 }
 
 .board-content {
