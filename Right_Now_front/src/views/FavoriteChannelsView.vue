@@ -273,7 +273,7 @@ onMounted(() => {
 
 .container {
   padding: 32px 24px;
-  max-width: 960px;
+  max-width: 1400px;
   margin: 32px auto;
   background-color: #ffffff;
   border-radius: 12px;

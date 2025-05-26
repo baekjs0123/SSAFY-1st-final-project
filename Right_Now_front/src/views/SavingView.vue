@@ -87,10 +87,10 @@
                 <th>상품명</th>
                 <th>적립 유형</th>
                 <th>금리 유형</th>
-                <th class="term-header">6개월<br/>(Click to sort<br/>ascending)</th>
-                <th class="term-header">12개월<br/>(Click to sort<br/>ascending)</th>
-                <th class="term-header">24개월<br/>(Click to sort<br/>ascending)</th>
-                <th class="term-header">36개월<br/>(Click to sort<br/>ascending)</th>
+                <th class="term-header">6개월</th>
+                <th class="term-header">12개월</th>
+                <th class="term-header">24개월</th>
+                <th class="term-header">36개월</th>
               </tr>
             </thead>
             <tbody>
@@ -430,7 +430,7 @@ export default {
 <style scoped>
 .saving {
   padding: 20px;
-  max-width: 1400px;
+  max-width: 1600px;
   margin: 0 auto;
   position: relative;
   z-index: 1;
@@ -441,15 +441,10 @@ export default {
 
 .title {
   text-align: center;
-  margin-bottom: 30px;
-  font-size: 28px;
-  font-weight: 700;
-  background: linear-gradient(to right, var(--primary), var(--secondary));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  display: inline-block;
-  width: 100%;
+  color: #333;
+  margin-bottom: 25px;
+  font-size: 2.3rem;
+  font-weight: 600;
 }
 
 .content-container {
@@ -820,7 +815,7 @@ export default {
 }
 
 .result-count {
-  margin-bottom: 15px;
+  padding: 10px;
   font-size: 14px;
   color: #666;
 }

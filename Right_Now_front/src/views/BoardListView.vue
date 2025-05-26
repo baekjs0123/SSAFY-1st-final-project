@@ -36,14 +36,11 @@
       </div>
 
       <div class="action-section">
-        <!-- 글래스모피즘 글쓰기 버튼 (퍼플 테마) -->
-        <div v-if="authStore.isAuthenticated" class="button-wrap write-theme">
-          <button @click="$router.push('/board/create')">
-            <span>✏️ 글쓰기</span>
-          </button>
-          <div class="button-shadow"></div>
-        </div>
+        <button v-if="authStore.isAuthenticated" @click="$router.push('/board/create')" class="write-btn">
+          ✏️ 글쓰기
+        </button>
       </div>
+
     </div>
 
     <!-- 로딩 -->
@@ -243,7 +240,7 @@ onMounted(() => {
 
 <style scoped>
 .board-list-container {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 20px;
 }
@@ -310,6 +307,29 @@ onMounted(() => {
   outline: none;
   flex: 1;
   min-width: 250px;
+}
+
+.action-section {
+  display: flex;
+  gap: 10px;
+}
+
+.write-btn {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  transition: all 0.3s ease;
+}
+
+.write-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
 }
 
 /* ========== 글래스모피즘 검색 버튼 스타일 (퍼플 테마) ========== */

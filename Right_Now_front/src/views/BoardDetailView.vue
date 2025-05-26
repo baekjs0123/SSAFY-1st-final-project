@@ -10,28 +10,16 @@
     <div v-else-if="board" class="board-content">
       <!-- 상단 네비게이션 -->
       <div class="nav-section">
-        <!-- 글래스모피즘 목록으로 버튼 (그레이 테마) -->
-        <div class="button-wrap back-theme">
-          <button @click="$router.push('/board')">
-            <span>← 목록으로</span>
-          </button>
-          <div class="button-shadow"></div>
-        </div>
+        <button @click="$router.push('/board')" class="back-btn">
+          ← 목록으로
+        </button>
         <div v-if="board.can_edit || board.can_delete" class="action-buttons">
-          <!-- 글래스모피즘 수정 버튼 (블루 테마) -->
-          <div v-if="board.can_edit" class="button-wrap edit-theme">
-            <button @click="editBoard">
-              <span>✏️ 수정</span>
-            </button>
-            <div class="button-shadow"></div>
-          </div>
-          <!-- 글래스모피즘 삭제 버튼 (레드 테마) -->
-          <div v-if="board.can_delete" class="button-wrap delete-theme">
-            <button @click="deleteBoard">
-              <span>✅ 삭제</span>
-            </button>
-            <div class="button-shadow"></div>
-          </div>
+          <button v-if="board.can_edit" @click="editBoard" class="edit-btn">
+            ✏️ 수정
+          </button>
+          <button v-if="board.can_delete" @click="deleteBoard" class="delete-btn">
+            ✅ 삭제
+          </button>
         </div>
       </div>
 
@@ -56,6 +44,36 @@
       <!-- 게시글 본문 -->
       <div class="board-body">
         <div class="content" v-html="formatContent(board.content)"></div>
+      </div>
+
+      <!-- 좋아요/싫어요 섹션 -->
+      <div class="board-like-section">
+        <div v-if="authStore.isAuthenticated" class="like-buttons">
+          <button 
+            @click="handleLike('like')"
+            :class="['like-btn', { active: board.user_like_status === 'like' }]"
+            :disabled="likeLoading"
+            :title="board.user_like_status === 'like' ? '좋아요 취소' : '좋아요'"
+          >
+            <span class="emoji">👍</span>
+            <span class="text">좋아요</span>
+            <span class="count">({{ board.likes_count || 0 }})</span>
+          </button>
+          <button 
+            @click="handleLike('dislike')"
+            :class="['dislike-btn', { active: board.user_like_status === 'dislike' }]"
+            :disabled="likeLoading"
+            :title="board.user_like_status === 'dislike' ? '싫어요 취소' : '싫어요'"
+          >
+            <span class="emoji">👎</span>
+            <span class="text">싫어요</span>
+            <span class="count">({{ board.dislikes_count || 0 }})</span>
+          </button>
+        </div>
+        <div v-else class="like-display">
+          <span class="like-info">👍 좋아요 {{ board.likes_count || 0 }}개</span>
+          <span class="dislike-info">👎 싫어요 {{ board.dislikes_count || 0 }}개</span>
+        </div>
       </div>
 
       <!-- 댓글 섹션 -->
@@ -95,6 +113,7 @@
             @reply="handleReply"
             @edit="handleEditComment"
             @delete="handleDeleteComment"
+            @like-updated="handleCommentLikeUpdated"
           />
         </div>
       </div>
@@ -125,6 +144,7 @@ const board = ref(null)
 const loading = ref(false)
 const error = ref('')
 const newComment = ref('')
+const likeLoading = ref(false)
 
 // 전체 댓글 수 계산 (답글 포함)
 const totalCommentsCount = computed(() => {
@@ -245,6 +265,34 @@ const handleDeleteComment = async (commentId) => {
   }
 }
 
+// 좋아요/싫어요 처리
+const handleLike = async (likeType) => {
+  if (likeLoading.value) return
+  
+  try {
+    likeLoading.value = true
+    
+    const response = await boardApi.likeBoard(board.value.id, { like_type: likeType })
+    
+    // 게시글 데이터 업데이트
+    board.value.likes_count = response.data.likes_count
+    board.value.dislikes_count = response.data.dislikes_count
+    board.value.user_like_status = response.data.user_like_status
+    
+  } catch (err) {
+    console.error('좋아요/싫어요 처리 실패:', err)
+    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+  } finally {
+    likeLoading.value = false
+  }
+}
+
+// 댓글 좋아요/싫어요 업데이트 처리
+const handleCommentLikeUpdated = (data) => {
+  // 댓글 좋아요/싫어요 상태가 업데이트되었을 때 필요한 처리
+  console.log('댓글 좋아요/싫어요 업데이트:', data)
+}
+
 // 날짜 포맷팅 (정확한 생성일시 표시)
 const formatDate = (dateString) => {
   const date = new Date(dateString)
@@ -309,358 +357,81 @@ onMounted(() => {
   padding: 0 10px; /* 좌우 여백 추가 */
 }
 
-/* ========== 글래스모피즘 버튼 스타일 (게시글 상세 페이지) ========== */
-
-/* CSS 커스텀 속성 정의 */
-@property --angle-1 {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: -75deg;
-}
-
-@property --angle-2 {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: -45deg;
-}
-
-/* 글래스모피즘 버튼 컨테이너 */
-.button-wrap {
-  position: relative;
-  z-index: 2;
-  border-radius: 999vw;
-  background: transparent;
-  pointer-events: none;
-  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
-  min-width: 80px;
-  flex-shrink: 0;
-}
-
-/* 버튼 그림자 컨테이너 */
-.button-shadow {
-  --shadow-cuttoff-fix: 2em;
-  position: absolute;
-  width: calc(100% + var(--shadow-cuttoff-fix));
-  height: calc(100% + var(--shadow-cuttoff-fix));
-  top: calc(0% - var(--shadow-cuttoff-fix) / 2);
-  left: calc(0% - var(--shadow-cuttoff-fix) / 2);
-  filter: blur(clamp(2px, 0.125em, 12px));
-  overflow: visible;
-  pointer-events: none;
-}
-
-/* 그림자 */
-.button-shadow::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: 999vw;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1));
-  width: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
-  height: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
-  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
-  left: calc(var(--shadow-cuttoff-fix) - 0.875em);
-  padding: 0.125em;
-  box-sizing: border-box;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
-  overflow: visible;
-  opacity: 1;
-}
-
-/* 버튼 기본 스타일 */
-.button-wrap button {
-  --border-width: clamp(1px, 0.0625em, 4px);
-  all: unset;
+.back-btn {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 25px; /* 더 둥글게 */
   cursor: pointer;
-  position: relative;
-  pointer-events: auto;
-  z-index: 3;
-  background: linear-gradient(
-    -75deg,
-    rgba(255, 255, 255, 0.05),
-    rgba(255, 255, 255, 0.2),
-    rgba(255, 255, 255, 0.05)
-  );
-  border-radius: 999vw;
-  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-    0 0.25em 0.125em -0.125em rgba(0, 0, 0, 0.2),
-    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
-    0 0 0 0 rgba(255, 255, 255, 1);
-  backdrop-filter: blur(clamp(1px, 0.125em, 4px));
-  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
-}
-
-.button-wrap button:hover {
-  transform: scale(0.975);
-  backdrop-filter: blur(0.01em);
-  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-    0 0.15em 0.05em -0.1em rgba(0, 0, 0, 0.25),
-    0 0 0.05em 0.1em inset rgba(255, 255, 255, 0.5),
-    0 0 0 0 rgba(255, 255, 255, 1);
-}
-
-/* 버튼 텍스트 */
-.button-wrap button span {
-  position: relative;
-  display: block;
-  user-select: none;
-  font-family: "Inter", sans-serif;
-  letter-spacing: -0.05em;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 14px;
-  color: rgba(50, 50, 50, 1);
-  text-shadow: 0em 0.25em 0.05em rgba(0, 0, 0, 0.1);
-  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1);
-  padding-inline: 1.2em;
-  padding-block: 0.7em;
-  white-space: nowrap;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
-.button-wrap button:hover span {
-  text-shadow: 0.025em 0.025em 0.025em rgba(0, 0, 0, 0.12);
+.back-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
 }
 
 .action-buttons {
   display: flex;
-  gap: 15px;
+  gap: 15px; /* 버튼 간격 늘림 */
 }
 
-/* 그레이 테마 (목록으로 버튼) */
-.button-wrap.back-theme button {
-  background: linear-gradient(
-    -75deg,
-    rgba(107, 114, 128, 0.05),
-    rgba(107, 114, 128, 0.2),
-    rgba(107, 114, 128, 0.05)
-  );
+.edit-btn, .delete-btn {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 25px; /* 더 둥글게 */
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 }
 
-.button-wrap.back-theme button span {
-  color: rgba(55, 65, 81, 1);
+.edit-btn {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  color: white;
 }
 
-.button-wrap.back-theme button span::after {
-  background: linear-gradient(
-    var(--angle-2),
-    rgba(107, 114, 128, 0) 0%,
-    rgba(107, 114, 128, 0.5) 40% 50%,
-    rgba(107, 114, 128, 0) 55%
-  );
+.edit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(79, 172, 254, 0.4);
 }
 
-.button-wrap.back-theme button::after {
-  background: conic-gradient(
-      from var(--angle-1) at 50% 50%,
-      rgba(107, 114, 128, 0.5),
-      rgba(107, 114, 128, 0) 5% 40%,
-      rgba(107, 114, 128, 0.5) 50%,
-      rgba(107, 114, 128, 0) 60% 95%,
-      rgba(107, 114, 128, 0.5)
-    ),
-    linear-gradient(180deg, rgba(107, 114, 128, 0.3), rgba(107, 114, 128, 0.3));
+.delete-btn {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+  color: white;
+  position: relative;
+  overflow: hidden;
 }
 
-/* 블루 테마 (수정 버튼) */
-.button-wrap.edit-theme button {
-  background: linear-gradient(
-    -75deg,
-    rgba(59, 130, 246, 0.05),
-    rgba(59, 130, 246, 0.2),
-    rgba(59, 130, 246, 0.05)
-  );
+.delete-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
 }
 
-.button-wrap.edit-theme button span {
-  color: rgba(29, 78, 216, 1);
-}
-
-.button-wrap.edit-theme button span::after {
-  background: linear-gradient(
-    var(--angle-2),
-    rgba(59, 130, 246, 0) 0%,
-    rgba(59, 130, 246, 0.5) 40% 50%,
-    rgba(59, 130, 246, 0) 55%
-  );
-}
-
-.button-wrap.edit-theme button::after {
-  background: conic-gradient(
-      from var(--angle-1) at 50% 50%,
-      rgba(59, 130, 246, 0.5),
-      rgba(59, 130, 246, 0) 5% 40%,
-      rgba(59, 130, 246, 0.5) 50%,
-      rgba(59, 130, 246, 0) 60% 95%,
-      rgba(59, 130, 246, 0.5)
-    ),
-    linear-gradient(180deg, rgba(59, 130, 246, 0.3), rgba(59, 130, 246, 0.3));
-}
-
-/* 레드 테마 (삭제 버튼) */
-.button-wrap.delete-theme button {
-  background: linear-gradient(
-    -75deg,
-    rgba(239, 68, 68, 0.05),
-    rgba(239, 68, 68, 0.2),
-    rgba(239, 68, 68, 0.05)
-  );
-}
-
-.button-wrap.delete-theme button span {
-  color: rgba(185, 28, 28, 1);
-}
-
-.button-wrap.delete-theme button span::after {
-  background: linear-gradient(
-    var(--angle-2),
-    rgba(239, 68, 68, 0) 0%,
-    rgba(239, 68, 68, 0.5) 40% 50%,
-    rgba(239, 68, 68, 0) 55%
-  );
-}
-
-.button-wrap.delete-theme button::after {
-  background: conic-gradient(
-      from var(--angle-1) at 50% 50%,
-      rgba(239, 68, 68, 0.5),
-      rgba(239, 68, 68, 0) 5% 40%,
-      rgba(239, 68, 68, 0.5) 50%,
-      rgba(239, 68, 68, 0) 60% 95%,
-      rgba(239, 68, 68, 0.5)
-    ),
-    linear-gradient(180deg, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.3));
-}
-
-/* 텍스트 글로우 효과 (공통) */
-.button-wrap button span::after {
-  content: "";
-  display: block;
+.delete-btn::before {
+  content: '';
   position: absolute;
-  z-index: 1;
-  width: calc(100% - var(--border-width));
-  height: calc(100% - var(--border-width));
-  top: calc(0% + var(--border-width) / 2);
-  left: calc(0% + var(--border-width) / 2);
-  box-sizing: border-box;
-  border-radius: 999vw;
-  overflow: clip;
-  background: linear-gradient(
-    var(--angle-2),
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.5) 40% 50%,
-    rgba(255, 255, 255, 0) 55%
-  );
-  z-index: 3;
-  mix-blend-mode: screen;
-  pointer-events: none;
-  background-size: 200% 200%;
-  background-position: 0% 50%;
-  background-repeat: no-repeat;
-  transition: background-position 500ms cubic-bezier(0.25, 1, 0.5, 1),
-    --angle-2 500ms cubic-bezier(0.25, 1, 0.5, 1);
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
 }
 
-.button-wrap button:hover span::after {
-  background-position: 25% 50%;
-}
-
-.button-wrap button:active span::after {
-  background-position: 50% 15%;
-  --angle-2: -15deg;
-}
-
-/* 버튼 테두리 (공통) */
-.button-wrap button::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border-radius: 999vw;
-  width: calc(100% + var(--border-width));
-  height: calc(100% + var(--border-width));
-  top: calc(0% - var(--border-width) / 2);
-  left: calc(0% - var(--border-width) / 2);
-  padding: var(--border-width);
-  box-sizing: border-box;
-  background: conic-gradient(
-      from var(--angle-1) at 50% 50%,
-      rgba(0, 0, 0, 0.5),
-      rgba(0, 0, 0, 0) 5% 40%,
-      rgba(0, 0, 0, 0.5) 50%,
-      rgba(0, 0, 0, 0) 60% 95%,
-      rgba(0, 0, 0, 0.5)
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  transition: all 400ms cubic-bezier(0.25, 1, 0.5, 1),
-    --angle-1 500ms ease;
-  box-shadow: inset 0 0 0 calc(var(--border-width) / 2) rgba(255, 255, 255, 0.5);
-}
-
-.button-wrap button:hover::after {
-  --angle-1: -125deg;
-}
-
-.button-wrap button:active::after {
-  --angle-1: -75deg;
-}
-
-/* 그림자 호버 효과 */
-.button-wrap:has(button:hover) .button-shadow {
-  filter: blur(clamp(2px, 0.0625em, 6px));
-  transition: filter 400ms cubic-bezier(0.25, 1, 0.5, 1);
-}
-
-.button-wrap:has(button:hover) .button-shadow::after {
-  top: calc(var(--shadow-cuttoff-fix) - 0.875em);
-  opacity: 1;
-}
-
-/* 3D 회전 효과 */
-.button-wrap:has(button:active) {
-  transform: rotate3d(1, 0, 0, 25deg);
-}
-
-.button-wrap:has(button:active) button {
-  box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-    inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-    0 0.125em 0.125em -0.125em rgba(0, 0, 0, 0.2),
-    0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
-    0 0.225em 0.05em 0 rgba(0, 0, 0, 0.05),
-    0 0.25em 0 0 rgba(255, 255, 255, 0.75),
-    inset 0 0.25em 0.05em 0 rgba(0, 0, 0, 0.15);
-}
-
-.button-wrap:has(button:active) .button-shadow {
-  filter: blur(clamp(2px, 0.125em, 12px));
-}
-
-.button-wrap:has(button:active) .button-shadow::after {
-  top: calc(var(--shadow-cuttoff-fix) - 0.5em);
-  opacity: 0.75;
-}
-
-.button-wrap:has(button:active) span {
-  text-shadow: 0.025em 0.25em 0.05em rgba(0, 0, 0, 0.12);
-}
-
-/* 모바일 디바이스 대응 */
-@media (hover: none) and (pointer: coarse) {
-  .button-wrap button span::after,
-  .button-wrap button:active span::after {
-    --angle-2: -45deg;
-  }
-  
-  .button-wrap button::after,
-  .button-wrap button:hover::after,
-  .button-wrap button:active::after {
-    --angle-1: -75deg;
-  }
+.delete-btn:hover::before {
+  left: 100%;
 }
 
 .board-content {
@@ -732,6 +503,101 @@ onMounted(() => {
   line-height: 1.8;
   color: #2c3e50;
   word-break: break-word;
+}
+
+.board-like-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 30px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  text-align: center;
+}
+
+.like-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  align-items: center;
+}
+
+.like-btn, .dislike-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: 2px solid transparent;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  background: #f8f9fa;
+  color: #6c757d;
+  min-width: 120px;
+  justify-content: center;
+}
+
+.like-btn:hover {
+  background: #e3f2fd;
+  border-color: #2196f3;
+  color: #2196f3;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(33, 150, 243, 0.2);
+}
+
+.dislike-btn:hover {
+  background: #ffebee;
+  border-color: #f44336;
+  color: #f44336;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(244, 67, 54, 0.2);
+}
+
+.like-btn.active {
+  background: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
+  border-color: #2196f3;
+  color: white;
+  box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
+  transform: translateY(-2px);
+}
+
+.dislike-btn.active {
+  background: linear-gradient(135deg, #f44336 0%, #ff6b6b 100%);
+  border-color: #f44336;
+  color: white;
+  box-shadow: 0 6px 20px rgba(244, 67, 54, 0.4);
+  transform: translateY(-2px);
+}
+
+.like-btn:disabled, .dislike-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.like-btn .emoji, .dislike-btn .emoji {
+  font-size: 20px;
+}
+
+.like-display {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  align-items: center;
+  font-size: 16px;
+  color: #6c757d;
+}
+
+.like-info, .dislike-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #f8f9fa;
+  border-radius: 20px;
+  font-weight: 500;
 }
 
 .comments-section {
