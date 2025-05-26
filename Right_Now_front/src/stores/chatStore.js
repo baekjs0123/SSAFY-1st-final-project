@@ -4,6 +4,27 @@ import axios from 'axios'
 // 백엔드 서버 기본 URL 설정
 const BASE_URL = 'http://127.0.0.1:8000'
 
+// 웹 스크래핑 대상 URL
+const URLS = {
+  GOLD: 'https://finance.naver.com/marketindex/goldDetail.naver',
+  STOCK: 'https://finance.naver.com/item/main.naver',
+  REALESTATE: 'https://land.naver.com/news/headline.naver'
+}
+
+// 주요 종목 코드
+const STOCK_CODES = {
+  '삼성전자': '005930',
+  'SK하이닉스': '000660',
+  '네이버': '035420',
+  '카카오': '035720',
+  'LG전자': '066570',
+  '현대차': '005380',
+  '기아': '000270',
+  '포스코': '005490',
+  '셀트리온': '068270',
+  '삼성바이오로직스': '207940'
+}
+
 export const useChatStore = defineStore('chat', {
   state: () => ({
     messages: [],
@@ -43,30 +64,121 @@ export const useChatStore = defineStore('chat', {
         .some(keyword => query.includes(keyword))
 
       if (isPriceQuery || isWebSearchCategory) {
-        return 'openai'
+        // 구체적인 카테고리 반환
+        if (webSearchCategories.귀금속.some(k => query.includes(k))) return 'gold'
+        if (webSearchCategories.주식.some(k => query.includes(k))) return 'stock'
+        if (webSearchCategories.부동산.some(k => query.includes(k))) return 'realestate'
       }
 
       // 3. 기본값: 일반 금융 질문으로 처리
-      return 'openai'
+      return 'general'
     },
 
-    // OpenAI API를 통한 일반 금융 질문 처리
-    async handleOpenAIQuery(query) {
+    // 웹 스크래핑을 통한 금융 정보 검색
+    async searchFinanceInfo(query, type) {
+      try {
+        let searchResult = ''
+        const headers = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+
+        switch (type) {
+          case 'gold':
+            const goldResponse = await axios.get(URLS.GOLD, { headers })
+            const goldData = this.extractGoldInfo(goldResponse.data)
+            searchResult = `현재 금 시세: ${goldData.price}\n변동: ${goldData.change}`
+            break
+
+          case 'stock':
+            const stockName = this.extractStockName(query)
+            const stockCode = STOCK_CODES[stockName]
+            if (stockCode) {
+              const stockResponse = await axios.get(`${URLS.STOCK}?code=${stockCode}`, { headers })
+              const stockData = this.extractStockInfo(stockResponse.data)
+              searchResult = `${stockName} 주가 정보:\n현재가: ${stockData.price}\n전일대비: ${stockData.change}`
+            }
+            break
+
+          case 'realestate':
+            const realestateResponse = await axios.get(URLS.REALESTATE, { headers })
+            const newsData = this.extractRealEstateNews(realestateResponse.data)
+            searchResult = `부동산 시장 동향:\n${newsData}`
+            break
+        }
+
+        return searchResult
+      } catch (error) {
+        console.error('금융 정보 검색 중 오류:', error)
+        throw new Error('금융 정보를 가져오는데 실패했습니다.')
+      }
+    },
+
+    // HTML에서 정보 추출 함수들
+    extractGoldInfo(html) {
+      const parser = new DOMParser()
+      const doc = parser.parseFromString(html, 'text/html')
+      return {
+        price: doc.querySelector('div.head_info > span.value')?.textContent?.trim() || '정보 없음',
+        change: doc.querySelector('div.head_info > span.change')?.textContent?.trim() || '정보 없음'
+      }
+    },
+
+    extractStockInfo(html) {
+      const parser = new DOMParser()
+      const doc = parser.parseFromString(html, 'text/html')
+      return {
+        price: doc.querySelector('div.rate_info > div.today > p.no_today > em > span.blind')?.textContent?.trim() || '정보 없음',
+        change: doc.querySelector('div.rate_info > div.today > p.no_exday > em > span.blind')?.textContent?.trim() || '정보 없음'
+      }
+    },
+
+    extractRealEstateNews(html) {
+      const parser = new DOMParser()
+      const doc = parser.parseFromString(html, 'text/html')
+      const newsItems = Array.from(doc.querySelectorAll('ul.headline_list > li')).slice(0, 3)
+      return newsItems
+        .map(item => item.querySelector('dl > dt > a')?.textContent?.trim())
+        .filter(Boolean)
+        .map(text => `- ${text}`)
+        .join('\n')
+    },
+
+    extractStockName(query) {
+      return Object.keys(STOCK_CODES).find(name => query.includes(name)) || '삼성전자'
+    },
+
+    // OpenAI API를 통한 응답 생성
+    async generateResponse(query, searchResult) {
       try {
         if (!import.meta.env.VITE_OPENAI_API_KEY) {
           throw new Error('OpenAI API 키가 설정되지 않았습니다.')
         }
 
+        const currentTime = new Date().toLocaleString('ko-KR', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: 'numeric'
+        })
+
         const response = await axios.post('https://api.openai.com/v1/chat/completions', {
-          model: 'gpt-3.5-turbo',  // 모델명 수정
+          model: 'gpt-3.5-turbo',
           messages: [
             {
               role: 'system',
-              content: '당신은 금융 분야에 특화된 챗봇입니다. 금/은/주식/부동산/보석 등 실시간 이슈나 트렌드를 설명하듯 쉽게 전달해 주세요.'
+              content: `당신은 금융 분야에 특화된 챗봇입니다. 
+              현재 시각은 ${currentTime}입니다.
+              
+              검색된 정보를 바탕으로 다음 지침에 따라 답변해주세요:
+              1. 정보의 출처와 시점을 반드시 명시
+              2. 투자 조언이나 확정적 표현은 피할 것
+              3. 객관적 사실만을 전달
+              4. 친근하고 이해하기 쉬운 한국어로 답변`
             },
             {
               role: 'user',
-              content: query
+              content: `질문: ${query}\n\n검색된 정보: ${searchResult}`
             }
           ],
           temperature: 0.7,
@@ -81,10 +193,7 @@ export const useChatStore = defineStore('chat', {
         return response.data.choices[0].message.content.trim()
       } catch (error) {
         console.error('OpenAI API 호출 중 오류:', error)
-        if (error.response?.status === 401) {
-          throw new Error('OpenAI API 키가 유효하지 않습니다.')
-        }
-        throw new Error('죄송합니다. 답변 생성에 실패했습니다.')
+        throw new Error('답변 생성에 실패했습니다.')
       }
     },
 
@@ -98,10 +207,7 @@ export const useChatStore = defineStore('chat', {
         return response.data.response
       } catch (error) {
         console.error('추천 처리 중 오류:', error)
-        if (error.response?.status === 404) {
-          throw new Error('금융상품 추천 서비스에 연결할 수 없습니다.')
-        }
-        throw new Error('죄송합니다. 금융상품 추천에 실패했습니다.')
+        throw new Error('금융상품 추천에 실패했습니다.')
       }
     },
 
@@ -127,11 +233,17 @@ export const useChatStore = defineStore('chat', {
           case 'recommendation':
             response = await this.handleRecommendation(message)
             break
-          case 'openai':
-            response = await this.handleOpenAIQuery(message)
+          
+          case 'gold':
+          case 'stock':
+          case 'realestate':
+            const searchResult = await this.searchFinanceInfo(message, queryType)
+            response = await this.generateResponse(message, searchResult)
             break
-          default:
-            response = await this.handleOpenAIQuery(message)
+          
+          case 'general':
+            response = await this.generateResponse(message, '')
+            break
         }
 
         // 챗봇 응답 추가
