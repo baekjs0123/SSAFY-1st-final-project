@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>금리 변경 알림</title>
+    <style>
+      /* 기본 스타일 */
+      body {
+        font-family: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+        line-height: 1.6;
+        margin: 0;
+        padding: 0;
+        background-color: #f5f5f5;
+      }
+
+      .container {
+        max-width: 600px;
+        width: 100%;
+        margin: 0 auto;
+        background-color: white;
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+      }
+
+      .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px 20px;
+        text-align: center;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: bold;
+      }
+
+      .content {
+        padding: 30px 20px;
+      }
+
+      .greeting {
+        font-size: 18px;
+        color: #333;
+        margin-bottom: 20px;
+      }
+
+      .product-info {
+        background-color: #f8f9ff;
+        border-left: 4px solid #667eea;
+        padding: 20px;
+        margin: 20px 0;
+        border-radius: 5px;
+      }
+
+      .product-info h3 {
+        margin-top: 0;
+        color: #667eea;
+        font-size: 16px;
+      }
+
+      .product-detail {
+        margin: 8px 0;
+        color: #555;
+      }
+
+      .rate-change {
+        background-color: #fff5f5;
+        border: 2px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 20px;
+        margin: 20px 0;
+        text-align: center;
+      }
+
+      .rate-change.increase {
+        background-color: #f0fff4;
+        border-color: #48bb78;
+      }
+
+      .rate-change.decrease {
+        background-color: #fef2f2;
+        border-color: #f56565;
+      }
+
+      .rate-change h3 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: #333;
+      }
+
+      /* 반응형 금리 표시 */
+      .rate-display {
+        display: table;
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 10px;
+      }
+
+      .rate-row {
+        display: table-row;
+      }
+
+      .rate-cell {
+        display: table-cell;
+        vertical-align: middle;
+      }
+
+      .rate-box {
+        padding: 15px 10px;
+        border-radius: 8px;
+        text-align: center;
+        box-sizing: border-box;
+        width: 100%;
+      }
+
+      .old-rate {
+        background-color: #e2e8f0;
+        color: #4a5568;
+      }
+
+      .new-rate {
+        background-color: #667eea;
+        color: white;
+        font-weight: bold;
+      }
+
+      .arrow-cell {
+        width: 60px;
+        text-align: center;
+      }
+
+      .arrow {
+        font-size: 24px;
+        display: inline-block;
+      }
+
+      .arrow.up {
+        color: #48bb78;
+      }
+
+      .arrow.down {
+        color: #f56565;
+      }
+
+      .footer {
+        background-color: #f7fafc;
+        padding: 20px;
+        text-align: center;
+        font-size: 14px;
+        color: #666;
+        border-top: 1px solid #e2e8f0;
+      }
+
+      .company-name {
+        font-weight: bold;
+        color: #667eea;
+        margin-bottom: 10px;
+      }
+
+      .disclaimer {
+        font-size: 12px;
+        color: #999;
+        margin-top: 10px;
+      }
+
+      /* 모바일 반응형 스타일 */
+      @media only screen and (max-width: 600px) {
+        .container {
+          margin: 0;
+          border-radius: 0;
+          width: 100%;
+        }
+
+        .content {
+          padding: 20px 15px;
+        }
+
+        .header {
+          padding: 20px 15px;
+        }
+
+        .header h1 {
+          font-size: 20px;
+        }
+
+        .product-info {
+          padding: 15px;
+          margin: 15px 0;
+        }
+
+        .rate-change {
+          padding: 15px;
+          margin: 15px 0;
+        }
+
+        /* 모바일에서는 세로 배치 */
+        .rate-display {
+          display: block;
+        }
+
+        .rate-row {
+          display: block;
+        }
+
+        .rate-cell {
+          display: block;
+          margin-bottom: 15px;
+        }
+
+        .arrow-cell {
+          width: auto;
+          margin-bottom: 10px;
+        }
+
+        .arrow {
+          transform: rotate(90deg);
+          font-size: 20px;
+        }
+
+        .rate-box {
+          padding: 12px;
+          margin: 0 auto;
+          max-width: 200px;
+        }
+      }
+
+      /* 이메일 클라이언트 호환성 */
+      table {
+        border-collapse: collapse;
+      }
+
+      td,
+      th {
+        padding: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>💰 금리 변경 알림</h1>
+      </div>
+
+      <div class="content">
+        <div class="greeting">
+          안녕하세요,
+          <strong>{{ user.username }}</strong>님!
+        </div>
+
+        <p>가입하신 금융상품의 금리가 변경되었습니다.</p>
+
+        <div class="product-info">
+          <h3>📋 상품 정보</h3>
+          <div class="product-detail">
+            <strong>상품명:</strong>
+            {{ product.fin_prdt_nm }}
+          </div>
+          <div class="product-detail">
+            <strong>은행명:</strong>
+            {{ product.kor_co_nm }}
+          </div>
+          <div class="product-detail">
+            <strong>상품 코드:</strong>
+            {{ product.fin_prdt_cd }}
+          </div>
+        </div>
+
+        {% if old_rate != new_rate %}
+          <div class="rate-change {% if new_rate > old_rate %}increase{% elif new_rate < old_rate %}decrease{% endif %}">
+            <h3>💎 금리 변경 내역</h3>
+
+            <div class="rate-display">
+              <div class="rate-row">
+                <div class="rate-cell">
+                  <div class="rate-box old-rate">
+                    <div>변경 전</div>
+                    <div>
+                      <strong>{{ old_rate }}%</strong>
+                    </div>
+                  </div>
+                </div>
+                <div class="rate-cell arrow-cell">
+                  <div class="arrow {% if new_rate > old_rate %}up{% elif new_rate < old_rate %}down{% endif %}">
+                    {% if new_rate > old_rate %}
+                      ⬆️
+                    {% elif new_rate < old_rate %}
+                      ⬇️
+                    {% else %}
+                      ➡️
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="rate-cell">
+                  <div class="rate-box new-rate">
+                    <div>변경 후</div>
+                    <div>
+                      <strong>{{ new_rate }}%</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {% if new_rate > old_rate %}
+              <p style="color: #48bb78; font-weight: bold; margin-top: 20px;">🎉 금리가 상승했습니다!</p>
+            {% elif new_rate < old_rate %}
+              <p style="color: #f56565; font-weight: bold; margin-top: 20px;">📉 금리가 하락했습니다.</p>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <p style="color: #666; font-size: 14px; margin-top: 20px;">
+          이 변경사항은 즉시 적용됩니다.<br>
+          상품에 대한 자세한 정보는 저희 서비스에서 확인하실 수 있습니다.
+        </p>
+      </div>
+
+      <div class="footer">
+        <div class="company-name">Right Now 팀 드림</div>
+        <div>언제나 최적의 금융 상품을 제공하기 위해 노력하겠습니다.</div>
+        <div class="disclaimer">
+          본 메일은 발신전용 메일입니다. 문의사항이 있으시면 고객센터로 연락주세요.
+        </div>
+      </div>
+    </div>
+  </body>
+
+</html>
