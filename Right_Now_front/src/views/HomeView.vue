@@ -1,13 +1,12 @@
 <template>
   <div class="main-page">
     <!-- 상단 로고 -->
-    <div class="brand-logo">
-      <h1 class="handwriting">
-        <span class="writing-text"></span>
-        <svg class="pen" width="15" height="15" viewBox="0 0 15 15">
-          <path d="M1.5,13.5L13.5,1.5c0.7-0.7,1.5-0.7,2.1,0c0.6,0.6,0.6,1.5,0,2.1L3.7,15.6" fill="#ffffff"/>
-        </svg>
-      </h1>
+    <div class="logo animated-text mt-5" ref="animatedLogo">
+      <span v-for="(char, index) in titleText" :key="index" 
+        :style="{ animationDelay: `${index * 150}ms` }"
+        class="char">
+        {{ char }}
+      </span>
     </div>
 
     <div class="container">
@@ -206,7 +205,8 @@ export default {
       }, 3000);
     };
 
-    const titleText = "Right Now Finance"
+    const titleText = "Right   Now"
+    const animatedLogo = ref(null)
     const showHeroText = ref(false)
     const isKeywordLoading = ref(true)
     const financialKeywords = ref([])
@@ -444,39 +444,6 @@ export default {
       
       // 네비게이션 플래그 초기화
       sessionStorage.removeItem('navigatedFromOtherPage')
-
-      // 펜 애니메이션
-      const text = "Right Now";
-      const writingElement = document.querySelector('.writing-text');
-      const pen = document.querySelector('.pen');
-      let charIndex = 0;
-
-      function writeText() {
-        if (charIndex < text.length) {
-          const char = text.charAt(charIndex);
-          const span = document.createElement('span');
-          span.textContent = char;
-          span.style.opacity = '0';
-          writingElement.appendChild(span);
-
-          // 펜 위치 조정
-          const rect = span.getBoundingClientRect();
-          pen.style.left = `${rect.right}px`;
-          pen.style.top = `${rect.top}px`;
-
-          // 글자 나타나는 애니메이션
-          requestAnimationFrame(() => {
-            span.style.opacity = '1';
-            span.style.transform = 'translateY(0)';
-          });
-
-          charIndex++;
-          setTimeout(writeText, 300); // 각 글자 사이의 간격
-        }
-      }
-
-      // 페이지 로드 시 애니메이션 시작
-      writeText();
     })
     
     onUnmounted(() => {
@@ -490,6 +457,7 @@ export default {
       message,
       isSuccess,
       titleText,
+      animatedLogo,
       showHeroText,
       isKeywordLoading,
       financialKeywords,
@@ -513,7 +481,8 @@ export default {
 
 
 <style scoped>
-.handwriting {
+/* 애니메이션 로고 스타일 */
+.logo.animated-text {
   font-family: 'Great Vibes', cursive;
   font-size: 4rem;
   color: #ffffff;
@@ -521,60 +490,33 @@ export default {
   margin: 0;
   padding: 20px;
   position: relative;
-  display: inline-block;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
-.writing-text {
+.logo.animated-text .char {
   display: inline-block;
   color: #ffffff;
-}
-
-.writing-text span {
-  display: inline-block;
   opacity: 0;
   transform: translateY(20px);
-  transition: all 0.3s ease;
+  animation: fadeInUp 0.6s ease forwards;
   position: relative;
-  color: #ffffff;
 }
 
-.pen {
-  position: absolute;
-  transform: rotate(45deg);
-  pointer-events: none;
-  transition: all 0.3s ease;
-}
-
-@keyframes penMove {
-  0% {
-    transform: rotate(45deg) translateX(-5px);
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
-  50% {
-    transform: rotate(45deg) translateX(0);
-  }
-  100% {
-    transform: rotate(45deg) translateX(-5px);
-  }
-}
-
-.writing-text span::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 2px;
-  background: #ffffff;
-  transform: scaleX(0);
-  transform-origin: left;
-  animation: write 0.3s ease forwards;
-}
-
-@keyframes write {
   to {
-    transform: scaleX(1);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
+
+
 
 .main-page {
   background: var(--darker-bg);
@@ -642,8 +584,8 @@ export default {
   color: #1a1a1a;
 }
 
-/* 애니메이션 텍스트 스타일 */
-.animated-text {
+/* 기본 애니메이션 텍스트 스타일 (다른 곳에서 사용) */
+.animated-text:not(.logo) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -657,7 +599,7 @@ export default {
   text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
 }
 
-.char {
+.animated-text:not(.logo) .char {
   color: white;
   opacity: 0;
   animation: typing 0.5s forwards;
@@ -672,15 +614,6 @@ export default {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes underline {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 
