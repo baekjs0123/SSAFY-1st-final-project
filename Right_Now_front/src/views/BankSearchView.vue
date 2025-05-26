@@ -38,13 +38,14 @@
 
           <!-- 은행 선택 -->
           <div class="form-group">
-            <label for="bank">은행 선택</label>
+            <label for="bank">은행 선택 <span style="color:#dc2626;">*</span></label>
             <select id="bank" v-model="selectedBank" class="form-select">
-              <option value="">은행 선택</option>
+              <option value="">은행을 선택해주세요 (필수)</option>
               <option v-for="bank in bankInfo" :key="bank" :value="bank">
                 {{ bank }}
               </option>
             </select>
+            <small class="help-text" style="color:#dc2626;">정확한 검색을 위해 은행 선택이 필수입니다.</small>
           </div>
 
           <!-- 검색 버튼 -->
@@ -56,13 +57,38 @@
           </button>
 
           <!-- 현재 위치 버튼 -->
-          <button @click="getCurrentLocation" class="location-btn">
+          <button @click="getCurrentLocation" class="location-btn" :disabled="loading">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
             </svg>
-            현재 위치로 이동
+            {{ loading ? '위치 검색 중...' : 'GPS 위치 찾기' }}
           </button>
+
+          <!-- 지도 클릭 위치 설정 버튼 -->
+          <button @click="showManualLocationInput" class="manual-location-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672 13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672Zm-7.518-.267A8.25 8.25 0 1 1 20.25 10.5M8.288 14.212A5.25 5.25 0 1 1 17.25 10.5" />
+            </svg>
+            지도 클릭으로 위치 설정
+          </button>
+        </div>
+
+        <!-- 구분선 -->
+        <div class="divider"></div>
+
+        <!-- 위치 서비스 안내 -->
+        <div class="info-section">
+          <h3>💡 위치 설정 가이드</h3>
+          <div class="info-content">
+            <ul class="tip-list">
+              <li>GPS 버튼으로 자동 위치 감지</li>
+              <li>지도 클릭으로 수동 위치 설정</li>
+              <li>실외에서 GPS 신호가 강합니다</li>
+              <li>WiFi 없어도 GPS로 위치 추적</li>
+              <li>정확도 낮으면 여러 번 시도</li>
+            </ul>
+          </div>
         </div>
 
         <!-- 구분선 -->
@@ -99,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { mapInfo, bankInfo } from '../data/mapData.js'
 
@@ -122,6 +148,8 @@ let startMarker = null
 let endMarker = null
 let routeInfoWindow = null
 let currentPosition = null
+let watchId = null // 위치 추적 ID
+let currentLocationInfoWindow = null // 현재 위치 정보창
 
 // 환경변수에서 API 키 가져오기
 const KAKAO_MAP_API_KEY = import.meta.env.VITE_KAKAO_MAP_API_KEY
@@ -143,64 +171,419 @@ const changeSigungu = () => {
   selectedSigungu.value = ''
 }
 
-// 현재 위치 가져오기
-const getCurrentLocation = () => {
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const lat = position.coords.latitude
-        const lng = position.coords.longitude
-        currentPosition = { lat, lng }
-        
-        // 지도 중심을 현재 위치로 이동
-        const moveLatLon = new kakao.maps.LatLng(lat, lng)
-        map.setCenter(moveLatLon)
-        
-        // 현재 위치 마커 표시
-        const currentMarker = new kakao.maps.Marker({
-          position: moveLatLon,
-          map: map,
-          title: '현재 위치'
-        })
-        
-        const iwContent = `
-          <div style="padding:10px;text-align:center;background:white;color:#1f2937;border-radius:6px;">
-            <strong style="color:#111827;">현재 위치</strong><br>
-            <small style="color:#6b7280;">위도: ${lat.toFixed(6)}</small><br>
-            <small style="color:#6b7280;">경도: ${lng.toFixed(6)}</small>
-          </div>
-        `
-        
-        const currentInfoWindow = new kakao.maps.InfoWindow({
-          content: iwContent
-        })
-        
-        kakao.maps.event.addListener(currentMarker, 'click', () => {
-          currentInfoWindow.open(map, currentMarker)
-        })
-      },
-      (error) => {
-        console.error('현재 위치를 가져올 수 없습니다:', error)
-        alert('현재 위치를 가져올 수 없습니다. 위치 권한을 확인해주세요.')
-      }
-    )
-  } else {
-    alert('이 브라우저에서는 위치 서비스를 지원하지 않습니다.')
+// 현재 위치 가져오기 (WiFi 없는 환경 개선)
+const getCurrentLocation = (retryCount = 0) => {
+  // 매개변수 유효성 검사
+  if (typeof retryCount !== 'number' || retryCount < 0) {
+    retryCount = 0
   }
+  if (!navigator.geolocation) {
+    alert('이 브라우저에서는 위치 서비스를 지원하지 않습니다.')
+    return
+  }
+
+  // 로딩 표시
+  loading.value = true
+  
+  // 단계별 위치 옵션 (WiFi 없는 환경 고려)
+  const attempts = [
+    {
+      name: 'GPS 고정밀 모드',
+      options: {
+        enableHighAccuracy: true,
+        timeout: 30000,        // 30초로 증가 (GPS 신호 대기)
+        maximumAge: 300000     // 5분까지 캐시 허용
+      }
+    },
+    {
+      name: '네트워크 기반 모드',
+      options: {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 60000
+      }
+    },
+    {
+      name: '빠른 대략적 위치 모드',
+      options: {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 600000    // 10분까지 캐시 허용
+      }
+    }
+  ]
+
+  // 안전한 인덱스 계산 및 유효성 검사
+  const attemptIndex = Math.min(retryCount, attempts.length - 1)
+  const currentAttempt = attempts[attemptIndex]
+  
+  // currentAttempt가 undefined인 경우 방어 코드
+  if (!currentAttempt) {
+    console.error('위치 설정 정보가 올바르지 않습니다.')
+    loading.value = false
+    alert('위치 서비스를 초기화하는 중 오류가 발생했습니다. 페이지를 새로고침해주세요.')
+    return
+  }
+  
+  console.log(`위치 정보 요청 중... (${currentAttempt.name}, 시도: ${retryCount + 1}/${attempts.length})`)
+  
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      loading.value = false
+      
+      const lat = position.coords.latitude
+      const lng = position.coords.longitude
+      const accuracy = position.coords.accuracy // 정확도 (미터 단위)
+      
+      console.log(`위치 정보 수신 완료 (${currentAttempt?.name || '알 수 없는 모드'}):`)
+      console.log(`- 위도: ${lat}`)
+      console.log(`- 경도: ${lng}`)
+      console.log(`- 정확도: ${accuracy}m`)
+      
+      currentPosition = { lat, lng, accuracy }
+      
+      // 지도 중심을 현재 위치로 이동
+      const moveLatLon = new kakao.maps.LatLng(lat, lng)
+      map.setCenter(moveLatLon)
+      map.setLevel(3) // 더 자세한 레벨로 설정
+      
+      // 기존 현재 위치 마커 및 정보창 제거
+      if (window.currentLocationMarker) {
+        window.currentLocationMarker.setMap(null)
+        window.currentLocationMarker = null
+      }
+      if (currentLocationInfoWindow) {
+        currentLocationInfoWindow.close()
+        currentLocationInfoWindow = null
+      }
+      
+      // 현재 위치 마커 표시 (빨간색으로 구분)
+      const currentMarker = new kakao.maps.Marker({
+        position: moveLatLon,
+        map: map,
+        title: '현재 위치',
+        image: new kakao.maps.MarkerImage(
+          'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png',
+          new kakao.maps.Size(64, 69),
+          { offset: new kakao.maps.Point(27, 69) }
+        )
+      })
+      
+      // 전역 변수로 저장 (나중에 제거하기 위해)
+      window.currentLocationMarker = currentMarker
+      
+      // 정확도 표시를 포함한 정보창
+      let accuracyText = ''
+      let modeText = ''
+      
+      if (accuracy < 50) {
+        accuracyText = `<span style="color:#10b981;">정확도 매우 좋음 (±${Math.round(accuracy)}m)</span>`
+        modeText = '🟢 GPS 신호 양호'
+      } else if (accuracy < 200) {
+        accuracyText = `<span style="color:#f59e0b;">정확도 보통 (±${Math.round(accuracy)}m)</span>`
+        modeText = '🟡 네트워크 기반'
+      } else {
+        accuracyText = `<span style="color:#ef4444;">정확도 낮음 (±${Math.round(accuracy)}m)</span>`
+        modeText = '🔴 대략적 위치'
+      }
+      
+      const iwContent = `
+        <div style="padding:12px;padding-bottom:16px;max-width:240px;min-width:220px;text-align:center;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);overflow:hidden;">
+          <div style="margin-bottom:8px;">
+            <strong style="color:#dc2626;font-size:14px;">📍 현재 위치</strong>
+          </div>
+          <div style="margin-bottom:8px;line-height:1.4;">
+            <small style="color:#6b7280;font-size:12px;display:block;">${modeText}</small>
+            <small style="color:#6b7280;font-size:11px;display:block;">위도: ${lat.toFixed(6)}</small>
+            <small style="color:#6b7280;font-size:11px;display:block;">경도: ${lng.toFixed(6)}</small>
+          </div>
+          <div style="margin-bottom:10px;font-size:11px;">${accuracyText}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <button onclick="refreshCurrentLocation()" 
+                    style="width:100%;padding:6px 8px;background:#3b82f6;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+              🔄 위치 새로고침
+            </button>
+            <button onclick="showManualLocationInput()" 
+                    style="width:100%;padding:6px 8px;background:#6b7280;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+              🖱️ 수동 설정
+            </button>
+          </div>
+        </div>
+      `
+      
+      currentLocationInfoWindow = new kakao.maps.InfoWindow({
+        content: iwContent
+      })
+      
+      kakao.maps.event.addListener(currentMarker, 'click', () => {
+        currentLocationInfoWindow.open(map, currentMarker)
+      })
+      
+      // 정확도에 따른 안내
+      if (accuracy > 500) {
+        alert(`위치를 감지했지만 정확도가 매우 낮습니다 (±${Math.round(accuracy)}m).\n\n더 정확한 위치를 위해:\n• 실외로 나가서 다시 시도해보세요\n• 건물 사이나 지하에서는 GPS 신호가 약할 수 있습니다\n• 수동으로 위치를 설정할 수도 있습니다`)
+      } else if (accuracy > 200) {
+        console.log(`위치 정확도 낮음: ±${Math.round(accuracy)}m (WiFi 없는 환경에서는 정상적입니다)`)
+      } else {
+        console.log(`위치 정확도 양호: ±${Math.round(accuracy)}m`)
+      }
+      
+      // 위치 추적 시작 (선택적)
+      startLocationTracking()
+    },
+    (error) => {
+      console.error(`위치 서비스 오류 (${currentAttempt?.name || '알 수 없는 모드'}):`, error)
+      
+      // 재시도 로직
+      if (retryCount < attempts.length - 1) {
+        console.log(`다음 방법으로 재시도... (${retryCount + 1}/${attempts.length})`)
+        setTimeout(() => {
+          getCurrentLocation(retryCount + 1)
+        }, 1000)
+        return
+      }
+      
+      // 모든 시도 실패
+      loading.value = false
+      
+      let errorMessage = 'WiFi 없는 환경에서 위치를 찾을 수 없습니다.'
+      let suggestion = ''
+      
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          errorMessage = '위치 권한이 거부되었습니다.'
+          suggestion = '브라우저 설정에서 위치 권한을 허용하고 다시 시도해주세요.'
+          break
+        case error.POSITION_UNAVAILABLE:
+          errorMessage = 'GPS 신호를 받을 수 없습니다.'
+          suggestion = '실외로 나가서 다시 시도하거나, 수동으로 위치를 설정해주세요.'
+          break
+        case error.TIMEOUT:
+          errorMessage = 'GPS 신호 대기 시간이 초과되었습니다.'
+          suggestion = '실외에서 다시 시도하거나, 수동으로 위치를 설정해주세요.'
+          break
+      }
+      
+      console.error('모든 위치 서비스 시도 실패')
+      
+             // 지도 클릭 위치 설정 옵션 제공
+       const userChoice = confirm(`${errorMessage}\n${suggestion}\n\n지도 클릭으로 위치를 설정하시겠습니까?`)
+       if (userChoice) {
+         showManualLocationInput()
+       }
+    },
+    currentAttempt?.options || {
+      enableHighAccuracy: false,
+      timeout: 10000,
+      maximumAge: 60000
+    }
+  )
+}
+
+// 위치 추적 시작 (더 정확한 실시간 위치)
+const startLocationTracking = () => {
+  if (!navigator.geolocation) return
+  
+  // 기존 추적이 있다면 중지
+  if (watchId) {
+    navigator.geolocation.clearWatch(watchId)
+  }
+  
+  const trackingOptions = {
+    enableHighAccuracy: true,
+    timeout: 10000,
+    maximumAge: 30000 // 30초마다 위치 업데이트
+  }
+  
+  watchId = navigator.geolocation.watchPosition(
+    (position) => {
+      const newLat = position.coords.latitude
+      const newLng = position.coords.longitude
+      const newAccuracy = position.coords.accuracy
+      
+      // 이전 위치와 비교하여 유의미한 변화가 있을 때만 업데이트
+      if (currentPosition) {
+        const distance = getDistance(
+          currentPosition.lat, currentPosition.lng,
+          newLat, newLng
+        ) * 1000 // 미터 단위로 변환
+        
+        // 50미터 이상 이동했거나 정확도가 현저히 개선된 경우에만 업데이트
+        if (distance > 50 || (newAccuracy < 100 && position.coords.accuracy < currentPosition.accuracy)) {
+          console.log(`위치 업데이트: ${distance.toFixed(0)}m 이동, 정확도: ±${Math.round(newAccuracy)}m`)
+          
+          currentPosition = { lat: newLat, lng: newLng, accuracy: newAccuracy }
+          
+          // 현재 위치 마커 업데이트
+          if (window.currentLocationMarker) {
+            const newPosition = new kakao.maps.LatLng(newLat, newLng)
+            window.currentLocationMarker.setPosition(newPosition)
+            
+            // 정보창이 열려있다면 닫기 (위치가 변경되었으므로)
+            if (currentLocationInfoWindow) {
+              currentLocationInfoWindow.close()
+            }
+          }
+        }
+      }
+    },
+    (error) => {
+      console.log('위치 추적 중 오류:', error.message)
+      // 추적 실패해도 조용히 처리 (사용자에게 알리지 않음)
+    },
+    trackingOptions
+  )
+  
+  console.log('위치 추적 시작됨')
+}
+
+// 위치 추적 중지
+const stopLocationTracking = () => {
+  if (watchId) {
+    navigator.geolocation.clearWatch(watchId)
+    watchId = null
+    console.log('위치 추적 중지됨')
+  }
+}
+
+// 지도 클릭 모드 상태
+let mapClickMode = false
+
+// 수동 위치 설정 (지도 클릭 모드)
+const showManualLocationInput = () => {
+  if (mapClickMode) {
+    // 클릭 모드 해제
+    mapClickMode = false
+    alert('지도 클릭 모드가 해제되었습니다.')
+    
+    // 지도 스타일 원래대로
+    if (map) {
+      map.getNode().style.cursor = 'default'
+    }
+    return
+  }
+  
+  // 클릭 모드 활성화
+  mapClickMode = true
+  alert('지도 클릭 모드가 활성화되었습니다.\n지도에서 원하는 위치를 클릭하세요.\n다시 버튼을 누르면 해제됩니다.')
+  
+  // 지도 커서 변경
+  if (map) {
+    map.getNode().style.cursor = 'crosshair'
+  }
+}
+
+// 지도 클릭으로 위치 설정
+const setLocationByClick = (lat, lng) => {
+  console.log(`지도 클릭 위치 설정: 위도 ${lat}, 경도 ${lng}`)
+  
+  currentPosition = { lat, lng, accuracy: 100, manual: true }
+  
+  // 지도 중심을 클릭된 위치로 이동
+  const moveLatLon = new kakao.maps.LatLng(lat, lng)
+  map.setCenter(moveLatLon)
+  map.setLevel(4) // 적당한 범위로 설정
+  
+  // 기존 현재 위치 마커 및 정보창 제거 (모든 위치 마커 제거)
+  if (window.currentLocationMarker) {
+    window.currentLocationMarker.setMap(null)
+    window.currentLocationMarker = null
+  }
+  if (currentLocationInfoWindow) {
+    currentLocationInfoWindow.close()
+    currentLocationInfoWindow = null
+  }
+  
+  // 클릭 위치 마커 표시 (빨간색으로 구분)
+  const manualMarker = new kakao.maps.Marker({
+    position: moveLatLon,
+    map: map,
+    title: '클릭으로 설정한 위치',
+    image: new kakao.maps.MarkerImage(
+      'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png',
+      new kakao.maps.Size(64, 69),
+      { offset: new kakao.maps.Point(27, 69) }
+    )
+  })
+  
+  // 전역 변수로 저장
+  window.currentLocationMarker = manualMarker
+  
+  // 역 지오코딩으로 주소 정보 가져오기
+  const geocoder = new kakao.maps.services.Geocoder()
+  geocoder.coord2Address(lng, lat, (result, status) => {
+    let addressText = '주소 정보 없음'
+    
+    if (status === kakao.maps.services.Status.OK && result[0]) {
+      addressText = result[0].address ? result[0].address.address_name : result[0].road_address?.address_name || '주소 정보 없음'
+    }
+    
+    const iwContent = `
+      <div style="padding:12px;padding-bottom:16px;max-width:240px;min-width:220px;text-align:center;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);overflow:hidden;">
+        <div style="margin-bottom:8px;">
+          <strong style="color:#7c3aed;font-size:14px;">📍 클릭으로 설정한 위치</strong>
+        </div>
+        <div style="margin-bottom:8px;line-height:1.4;">
+          <small style="color:#6b7280;font-size:12px;display:block;">🖱️ 지도 클릭 설정</small>
+          <small style="color:#6b7280;font-size:11px;display:block;word-break:keep-all;">${addressText}</small>
+          <small style="color:#6b7280;font-size:11px;display:block;">위도: ${lat.toFixed(6)}</small>
+          <small style="color:#6b7280;font-size:11px;display:block;">경도: ${lng.toFixed(6)}</small>
+        </div>
+        <div style="margin-bottom:10px;font-size:11px;">
+          <span style="color:#7c3aed;">✅ 클릭 설정됨</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button onclick="refreshCurrentLocation()" 
+                  style="width:100%;padding:6px 8px;background:#3b82f6;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+            🔄 GPS 재시도
+          </button>
+          <button onclick="showManualLocationInput()" 
+                  style="width:100%;padding:6px 8px;background:#7c3aed;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+            🖱️ 클릭 모드
+          </button>
+        </div>
+      </div>
+    `
+    
+    currentLocationInfoWindow = new kakao.maps.InfoWindow({
+      content: iwContent
+    })
+    
+    kakao.maps.event.addListener(manualMarker, 'click', () => {
+      currentLocationInfoWindow.open(map, manualMarker)
+    })
+    
+    // 자동으로 정보창 표시
+    currentLocationInfoWindow.open(map, manualMarker)
+  })
+  
+  // 클릭 모드 해제
+  mapClickMode = false
+  if (map) {
+    map.getNode().style.cursor = 'default'
+  }
+  
+  alert(`위치가 설정되었습니다!\n\n이제 주변 은행을 검색할 수 있습니다.`)
 }
 
 // 은행 검색
 const searchBanks = async () => {
+  // 은행 선택 필수 체크
+  if (!selectedBank.value) {
+    alert('은행을 선택해주세요.\n정확한 검색을 위해 은행 선택이 필요합니다.')
+    return
+  }
+
   const queryParts = []
   if (selectedSido.value) queryParts.push(selectedSido.value)
   if (selectedSigungu.value) queryParts.push(selectedSigungu.value)
-  if (selectedBank.value) queryParts.push(selectedBank.value)
-
+  
+  // 은행 키워드를 필수로 포함
+  queryParts.push(selectedBank.value)
+  
   const query = queryParts.join(' ')
-  if (!query) {
-    alert('검색할 지역이나 키워드를 입력하세요.')
-    return
-  }
+  
+  console.log('은행 검색 쿼리:', query)
 
   loading.value = true
   
@@ -217,41 +600,112 @@ const searchBanks = async () => {
 
         const bounds = new kakao.maps.LatLngBounds()
 
-        data.forEach(place => {
+        // 은행 관련 키워드로 필터링
+        const bankKeywords = ['은행', '지점', 'ATM', '금고', '금융']
+        const filteredData = data.filter(place => {
+          // 장소명이나 카테고리에 은행 관련 키워드가 포함되어야 함
+          const placeName = place.place_name.toLowerCase()
+          const categoryName = place.category_name ? place.category_name.toLowerCase() : ''
+          
+          return bankKeywords.some(keyword => 
+            placeName.includes(keyword) || 
+            categoryName.includes(keyword) ||
+            categoryName.includes('bank') ||
+            placeName.includes('bank')
+          )
+        })
+
+        console.log(`전체 검색 결과: ${data.length}개, 은행 필터링 후: ${filteredData.length}개`)
+
+        filteredData.forEach(place => {
           const position = new kakao.maps.LatLng(place.y, place.x)
           
           // 선택된 시군구가 있다면 해당 지역만 필터링
           if (!selectedSigungu.value || place.address_name.includes(selectedSigungu.value)) {
             const marker = new kakao.maps.Marker({
               map: map,
-              position: position
+              position: position,
+              image: new kakao.maps.MarkerImage(
+                'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png',
+                new kakao.maps.Size(24, 35),
+                { offset: new kakao.maps.Point(12, 35) }
+              )
             })
             markers.push(marker)
 
             // 마커 클릭 이벤트
             kakao.maps.event.addListener(marker, 'click', () => {
               const iwContent = `
-                <div style="padding:15px;width:280px;font-size:13px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-                  <strong style="font-size:14px;color:#111827;">${place.place_name}</strong><br>
-                  <p style="margin:8px 0;color:#6b7280;">${place.address_name}</p>
-                  ${place.phone ? `<p style="margin:4px 0;color:#6b7280;">📞 ${place.phone}</p>` : ''}
-                  <div style="margin-top:12px;">
-                    <button onclick="findRoute(${place.y}, ${place.x}, '${place.place_name}')" 
-                            style="width:100%;padding:8px;background:#3b82f6;color:white;
-                                  border:none;border-radius:6px;cursor:pointer;font-weight:500;margin-bottom:6px;">
-                      길찾기
-                    </button>
-                    <button onclick="openKakaoMapRoute(${place.y}, ${place.x}, '${place.place_name}')" 
-                            style="width:100%;padding:6px;background:#9B59B6;color:white;
-                                  border:none;border-radius:6px;cursor:pointer;font-size:12px;">
-                      카카오맵에서 정확한 경로 보기
-                    </button>
+                <div style="position:relative;margin:0;padding-bottom:5px;">
+                  <div style="position:relative;padding:14px;max-width:220px;min-width:200px;font-size:13px;background:linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);color:#1f2937;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.12);border:1px solid #e2e8f0;overflow:hidden;">
+                    <!-- 상단 헤더 -->
+                    <div style="margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">
+                      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                        <span style="font-size:16px;">🏦</span>
+                        <strong style="font-size:13px;color:#1e40af;display:block;line-height:1.3;word-break:keep-all;font-weight:600;">${place.place_name}</strong>
+                      </div>
+                    </div>
+                    
+                    <!-- 주소 및 연락처 정보 -->
+                    <div style="margin-bottom:12px;">
+                      <div style="display:flex;align-items:flex-start;gap:4px;margin-bottom:6px;">
+                        <span style="font-size:10px;color:#6b7280;margin-top:1px;">📍</span>
+                        <p style="margin:0;color:#6b7280;font-size:11px;line-height:1.4;word-break:keep-all;flex:1;">${place.address_name}</p>
+                      </div>
+                      ${place.phone ? `
+                        <div style="display:flex;align-items:center;gap:4px;">
+                          <span style="font-size:10px;color:#6b7280;">📞</span>
+                          <p style="margin:0;color:#6b7280;font-size:11px;">${place.phone}</p>
+                        </div>
+                      ` : ''}
+                    </div>
+                    
+                    <!-- 버튼 영역 -->
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <button onclick="findRoute(${place.y}, ${place.x}, '${place.place_name}')" 
+                              style="width:100%;padding:8px 12px;background:linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);color:white;border:none;border-radius:8px;cursor:pointer;font-weight:500;font-size:11px;transition:all 0.2s;box-shadow:0 2px 4px rgba(59,130,246,0.3);"
+                              onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 4px 8px rgba(59,130,246,0.4)'"
+                              onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 2px 4px rgba(59,130,246,0.3)'">
+                        🚗 길찾기
+                      </button>
+                      <button onclick="openKakaoMapRoute(${place.y}, ${place.x}, '${place.place_name}')" 
+                              style="width:100%;padding:6px 12px;background:linear-gradient(135deg, #9333ea 0%, #7c3aed 100%);color:white;border:none;border-radius:8px;cursor:pointer;font-size:10px;transition:all 0.2s;box-shadow:0 2px 4px rgba(147,51,234,0.3);"
+                              onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 4px 8px rgba(147,51,234,0.4)'"
+                              onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 2px 4px rgba(147,51,234,0.3)'">
+                        📱 카카오맵에서 정확한 경로 보기
+                      </button>
+                    </div>
                   </div>
+                  
+                  <!-- 말풍선 꼬리 -->
+                  <div style="position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid #e2e8f0;"></div>
+                  <div style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:7px solid #ffffff;"></div>
                 </div>
               `
               
-              infowindow.setContent(iwContent)
-              infowindow.open(map, marker)
+              // 기존 열린 정보창 닫기
+              if (infowindow) {
+                infowindow.close()
+              }
+              
+              // 새로운 정보창 생성 (위치 조정)
+              const customInfoWindow = new kakao.maps.InfoWindow({
+                content: iwContent,
+                removable: false,
+                zIndex: 10
+              })
+              
+              // 정보창 열기
+              customInfoWindow.open(map, marker)
+              
+              // 지도 중심을 마커 위치로 부드럽게 이동
+              const markerPosition = marker.getPosition()
+              const offsetLat = markerPosition.getLat() - 0.001 // 약간 아래쪽으로 오프셋
+              const offsetPosition = new kakao.maps.LatLng(offsetLat, markerPosition.getLng())
+              map.panTo(offsetPosition)
+              
+              // infowindow 참조 업데이트
+              infowindow = customInfoWindow
             })
 
             bounds.extend(position)
@@ -393,13 +847,17 @@ const findCarRoute = async (origin, destination, placeName) => {
     routeInfoWindow = new kakao.maps.InfoWindow({
       position: new kakao.maps.LatLng(origin.lat, origin.lng),
       content: `
-        <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-          <strong style="color:#111827;">🚗 ${placeName}까지</strong><br>
-          <span style="color:#6b7280;">거리: ${(distance / 1000).toFixed(1)}km</span><br>
-          <span style="color:#6b7280;">예상 시간: ${Math.floor(duration / 60)}분</span><br>
+        <div style="padding:12px;padding-bottom:18px;max-width:240px;min-width:220px;font-size:13px;text-align:center;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);overflow:hidden;">
+          <div style="margin-bottom:8px;">
+            <strong style="color:#111827;font-size:14px;">🚗 ${placeName}까지</strong>
+          </div>
+          <div style="margin-bottom:10px;line-height:1.4;">
+            <span style="color:#6b7280;font-size:12px;display:block;">거리: ${(distance / 1000).toFixed(1)}km</span>
+            <span style="color:#6b7280;font-size:12px;display:block;">예상 시간: ${Math.floor(duration / 60)}분</span>
+          </div>
           <button onclick="openKakaoMapRoute(${destination.lat}, ${destination.lng}, '${placeName}')" 
-                  style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
-            카카오맵에서 정확한 경로 보기
+                  style="width:100%;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+            📱 카카오맵에서 정확한 경로 보기
           </button>
         </div>
       `
@@ -469,14 +927,20 @@ const findStraightLineRoute = (originPosition, destinationPosition, mode, placeN
   routeInfoWindow = new kakao.maps.InfoWindow({
     position: originPosition,
     content: `
-      <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-        <strong style="color:#111827;">${emoji} ${placeName}까지</strong><br>
-        <span style="color:#6b7280;">직선 거리: ${distance.toFixed(2)}km</span><br>
-        <span style="color:#6b7280;">예상 시간: 약 ${timeMinutes}분</span><br>
-        <small style="color:#9ca3af;">* 실제 이동 거리와 시간은 더 길 수 있습니다</small><br>
+      <div style="padding:12px;padding-bottom:16px;max-width:250px;min-width:220px;font-size:13px;text-align:center;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);overflow:hidden;">
+        <div style="margin-bottom:8px;">
+          <strong style="color:#111827;font-size:14px;">${emoji} ${placeName}까지</strong>
+        </div>
+        <div style="margin-bottom:8px;line-height:1.4;">
+          <span style="color:#6b7280;font-size:12px;display:block;">직선 거리: ${distance.toFixed(2)}km</span>
+          <span style="color:#6b7280;font-size:12px;display:block;">예상 시간: 약 ${timeMinutes}분</span>
+        </div>
+        <div style="margin-bottom:10px;">
+          <small style="color:#9ca3af;font-size:10px;line-height:1.3;">* 실제 이동 거리와 시간은 더 길 수 있습니다</small>
+        </div>
         <button onclick="openKakaoMapRoute(${destinationPosition.getLat()}, ${destinationPosition.getLng()}, '${placeName}')" 
-                style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
-          카카오맵에서 정확한 경로 보기
+                style="width:100%;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+          📱 카카오맵에서 정확한 경로 보기
         </button>
       </div>
     `
@@ -515,14 +979,20 @@ const findPublicTransitRoute = (origin, destination, placeName) => {
   routeInfoWindow = new kakao.maps.InfoWindow({
     position: originPosition,
     content: `
-      <div style="padding:12px;font-size:13px;text-align:center;min-width:220px;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-        <strong style="color:#111827;">🚆 ${placeName}까지</strong><br>
-        <span style="color:#6b7280;">직선 거리: ${distance.toFixed(2)}km</span><br>
-        <span style="color:#6b7280;">예상 시간: 약 ${timeMinutes}분</span><br>
-        <small style="color:#9ca3af;">* 실제 이동 시간은 환승 및 대기 시간에 따라 다를 수 있습니다</small><br>
+      <div style="padding:12px;padding-bottom:16px;max-width:260px;min-width:220px;font-size:13px;text-align:center;background:white;color:#1f2937;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15);overflow:hidden;">
+        <div style="margin-bottom:8px;">
+          <strong style="color:#111827;font-size:14px;">🚆 ${placeName}까지</strong>
+        </div>
+        <div style="margin-bottom:8px;line-height:1.4;">
+          <span style="color:#6b7280;font-size:12px;display:block;">직선 거리: ${distance.toFixed(2)}km</span>
+          <span style="color:#6b7280;font-size:12px;display:block;">예상 시간: 약 ${timeMinutes}분</span>
+        </div>
+        <div style="margin-bottom:10px;">
+          <small style="color:#9ca3af;font-size:10px;line-height:1.3;">* 실제 이동 시간은 환승 및 대기 시간에 따라 다를 수 있습니다</small>
+        </div>
         <button onclick="openKakaoMapRoute(${destination.lat}, ${destination.lng}, '${placeName}')" 
-                style="margin-top:8px;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:4px;cursor:pointer;width:100%;font-size:12px;">
-          카카오맵에서 정확한 경로 보기
+                style="width:100%;padding:6px 12px;background:#9B59B6;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11px;transition:background 0.2s;">
+          📱 카카오맵에서 정확한 경로 보기
         </button>
       </div>
     `
@@ -557,7 +1027,6 @@ const loadKakaoMapScript = () => {
     }
 
     console.log('카카오맵 API 키:', KAKAO_MAP_API_KEY ? '설정됨' : '설정되지 않음')
-    console.log('현재 프로토콜:', window.location.protocol)
 
     // 이미 카카오맵이 로드되었는지 확인
     if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) {
@@ -654,12 +1123,23 @@ const initMapDirectly = () => {
     map = new kakao.maps.Map(container, options)
     infowindow = new kakao.maps.InfoWindow({ zIndex: 1 })
     
+    // 지도 클릭 이벤트 리스너 추가
+    kakao.maps.event.addListener(map, 'click', (mouseEvent) => {
+      if (mapClickMode) {
+        const latlng = mouseEvent.latLng
+        const lat = latlng.getLat()
+        const lng = latlng.getLng()
+        setLocationByClick(lat, lng)
+      }
+    })
+    
     console.log('지도 초기화 완료')
     
-    // 현재 위치 자동 가져오기
+    // 현재 위치 자동 가져오기 (더 빠르게)
     setTimeout(() => {
+      console.log('자동 위치 검색 시작')
       getCurrentLocation()
-    }, 1000)
+    }, 500)
   } catch (error) {
     console.error('지도 생성 중 오류 발생:', error)
   }
@@ -668,6 +1148,18 @@ const initMapDirectly = () => {
 // 전역 함수 설정
 const setupGlobalFunctions = () => {
   window.findRoute = findRoute
+  
+  // 위치 새로고침 함수
+  window.refreshCurrentLocation = () => {
+    console.log('위치 새로고침 요청됨')
+    getCurrentLocation()
+  }
+  
+  // 수동 위치 입력 함수
+  window.showManualLocationInput = () => {
+    console.log('수동 위치 입력 요청됨')
+    showManualLocationInput()
+  }
   
   // 새로운 통합 카카오맵 경로 함수
   window.openKakaoMapRoute = (lat, lng, placeName) => {
@@ -678,7 +1170,7 @@ const setupGlobalFunctions = () => {
     }
     
     // 웹 카카오맵 URL 생성
-    const webUrl = `https://map.kakao.com/link/to/${encodeURIComponent(placeName)},${lat},${lng}/from/${encodeURIComponent('현재위치')},${currentPosition.lat},${currentPosition.lng}`
+    const webUrl = `https://map.kakao.com/link/to/${encodeURIComponent(placeName)},${lat},${lng}/from/${encodeURIComponent(currentPosition.manual ? '설정위치' : '현재위치')},${currentPosition.lat},${currentPosition.lng}`
     
     // 새 탭에서 카카오맵 열기
     window.open(webUrl, '_blank')
@@ -694,10 +1186,6 @@ const setupGlobalFunctions = () => {
 onMounted(async () => {
   console.log('BankSearchView 컴포넌트 마운트 시작')
   console.log('현재 URL:', window.location.href)
-  console.log('User Agent:', navigator.userAgent)
-  console.log('환경변수 확인:')
-  console.log('- VITE_KAKAO_MAP_API_KEY:', KAKAO_MAP_API_KEY ? `설정됨 (${KAKAO_MAP_API_KEY.substring(0, 10)}...)` : '설정되지 않음')
-  console.log('- VITE_KAKAO_REST_API_KEY:', KAKAO_REST_API_KEY ? `설정됨 (${KAKAO_REST_API_KEY.substring(0, 10)}...)` : '설정되지 않음')
   
   if (!KAKAO_MAP_API_KEY) {
     console.error('카카오맵 API 키가 설정되지 않았습니다!')
@@ -746,6 +1234,24 @@ onMounted(async () => {
 // 시도 변경 감지
 watch(selectedSido, () => {
   selectedSigungu.value = ''
+})
+
+// 컴포넌트 정리 (언마운트 시)
+onUnmounted(() => {
+  console.log('BankSearchView 컴포넌트 언마운트')
+  stopLocationTracking()
+  
+  // 정보창 정리
+  if (currentLocationInfoWindow) {
+    currentLocationInfoWindow.close()
+    currentLocationInfoWindow = null
+  }
+  
+  // 마커 정리
+  if (window.currentLocationMarker) {
+    window.currentLocationMarker.setMap(null)
+    window.currentLocationMarker = null
+  }
 })
 </script>
 
@@ -883,6 +1389,33 @@ watch(selectedSido, () => {
   background-color: #047857;
 }
 
+.manual-location-btn {
+  width: 100%;
+  padding: 12px 16px;
+  background-color: #7c3aed;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.manual-location-btn:hover {
+  background-color: #6d28d9;
+}
+
+.manual-location-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 .search-btn svg, .location-btn svg {
   width: 18px;
   height: 18px;
@@ -898,6 +1431,49 @@ watch(selectedSido, () => {
   font-size: 0.75rem;
   color: #6b7280;
   margin-top: 4px;
+}
+
+.info-section {
+  margin-bottom: 24px;
+}
+
+.info-section h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+.info-content {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 8px;
+  padding: 12px;
+  border-left: 3px solid #0ea5e9;
+}
+
+.tip-list {
+  margin: 0;
+  padding-left: 16px;
+  list-style: none;
+}
+
+.tip-list li {
+  font-size: 0.8rem;
+  color: #1e40af;
+  margin-bottom: 6px;
+  position: relative;
+}
+
+.tip-list li:before {
+  content: '✓';
+  color: #059669;
+  font-weight: bold;
+  position: absolute;
+  left: -16px;
+}
+
+.tip-list li:last-child {
+  margin-bottom: 0;
 }
 
 .map-container {
