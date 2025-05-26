@@ -17,6 +17,14 @@
           </option>
         </select>
 
+        <!-- 정렬 옵션 -->
+        <select v-model="selectedOrdering" @change="handleSearch" class="ordering-select">
+          <option value="popular">인기순 (좋아요)</option>
+          <option value="latest">최신순</option>
+          <option value="oldest">오래된순</option>
+          <option value="views">조회수순</option>
+        </select>
+
         <!-- 검색 -->
         <div class="search-box">
           <input 
@@ -51,8 +59,8 @@
 
     <!-- 게시글 목록 -->
     <div v-else-if="boards.length > 0" class="board-list">
-      <div v-for="board in boards" :key="board.id" @click="viewBoard(board.id)" class="board-item">
-        <div class="board-main">
+      <div v-for="board in boards" :key="board.id" class="board-item">
+        <div class="board-main" @click="viewBoard(board.id)">
           <div class="board-info">
             <span class="category-badge" :class="`category-${board.category}`">
               {{ board.category_display }}
@@ -63,6 +71,36 @@
               <span class="date">{{ formatDate(board.created_at) }}</span>
               <span class="views">👁️ {{ board.views }}</span>
               <span class="comments">💬 {{ board.comments_count }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 좋아요/싫어요 섹션 -->
+        <div class="board-actions" @click.stop>
+          <div class="like-section">
+            <button 
+              v-if="authStore.isAuthenticated"
+              @click="handleLike(board, 'like')"
+              :class="['like-btn', { active: board.user_like_status === 'like' }]"
+              :disabled="likeLoading"
+            >
+              <span class="emoji">👍</span>
+              <span class="count">{{ board.likes_count || 0 }}</span>
+            </button>
+            <button 
+              v-if="authStore.isAuthenticated"
+              @click="handleLike(board, 'dislike')"
+              :class="['dislike-btn', { active: board.user_like_status === 'dislike' }]"
+              :disabled="likeLoading"
+            >
+              <span class="emoji">👎</span>
+              <span class="count">{{ board.dislikes_count || 0 }}</span>
+            </button>
+            
+            <!-- 비로그인 사용자용 표시 -->
+            <div v-else class="like-display">
+              <span class="like-info">👍 {{ board.likes_count || 0 }}</span>
+              <span class="dislike-info">👎 {{ board.dislikes_count || 0 }}</span>
             </div>
           </div>
         </div>
@@ -138,7 +176,9 @@ const categories = ref([])
 const loading = ref(false)
 const error = ref('')
 const selectedCategory = ref('')
+const selectedOrdering = ref('popular')
 const searchQuery = ref('')
+const likeLoading = ref(false)
 const pagination = ref({
   count: 0,
   next: null,
@@ -153,7 +193,7 @@ const loadBoards = async (page = 1) => {
     loading.value = true
     error.value = ''
     
-    const params = { page }
+    const params = { page, ordering: selectedOrdering.value }
     if (selectedCategory.value) params.category = selectedCategory.value
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim()
     
@@ -178,6 +218,28 @@ const loadBoards = async (page = 1) => {
     error.value = '게시글을 불러오는 중 오류가 발생했습니다.'
   } finally {
     loading.value = false
+  }
+}
+
+// 좋아요/싫어요 처리
+const handleLike = async (board, likeType) => {
+  if (likeLoading.value) return
+  
+  try {
+    likeLoading.value = true
+    
+    const response = await boardApi.likeBoard(board.id, { like_type: likeType })
+    
+    // 게시글 데이터 업데이트
+    board.likes_count = response.data.likes_count
+    board.dislikes_count = response.data.dislikes_count
+    board.user_like_status = response.data.user_like_status
+    
+  } catch (err) {
+    console.error('좋아요/싫어요 처리 실패:', err)
+    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+  } finally {
+    likeLoading.value = false
   }
 }
 
@@ -278,7 +340,7 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.category-select {
+.category-select, .ordering-select {
   padding: 10px 15px;
   border: 2px solid #e0e6ed;
   border-radius: 8px;
@@ -288,7 +350,7 @@ onMounted(() => {
   min-width: 150px;
 }
 
-.category-select:focus {
+.category-select:focus, .ordering-select:focus {
   outline: none;
   border-color: #3498db;
 }
@@ -307,6 +369,11 @@ onMounted(() => {
   outline: none;
   flex: 1;
   min-width: 250px;
+}
+
+.action-section {
+  display: flex;
+  gap: 10px;
 }
 
 .action-section {
@@ -672,33 +739,35 @@ onMounted(() => {
 .board-list {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 20px;
 }
 
 .board-item {
   background: white;
-  border: 1px solid #e0e6ed;
   border-radius: 12px;
-  padding: 20px;
-  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
   transition: all 0.3s ease;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
 }
 
 .board-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  border-color: #3498db;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 }
 
 .board-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex: 1;
+  cursor: pointer;
 }
 
 .board-info {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .category-badge {
@@ -707,33 +776,138 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
-  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  width: fit-content;
 }
 
-.category-general { background: #ecf0f1; color: #2c3e50; }
-.category-review { background: #e8f5e8; color: #27ae60; }
-.category-tips { background: #fff3cd; color: #856404; }
-.category-question { background: #e1ecf4; color: #0366d6; }
+.category-general {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.category-review {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: white;
+}
+
+.category-tips {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  color: white;
+}
+
+.category-question {
+  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+  color: white;
+}
 
 .board-title-text {
   font-size: 1.3em;
-  color: #2c3e50;
-  margin-bottom: 10px;
   font-weight: 600;
+  color: #2c3e50;
+  margin: 0;
   line-height: 1.4;
 }
 
 .board-meta {
   display: flex;
-  gap: 15px;
-  color: #7f8c8d;
-  font-size: 14px;
   align-items: center;
+  gap: 15px;
+  font-size: 14px;
+  color: #7f8c8d;
+  flex-wrap: wrap;
 }
 
 .author {
   font-weight: 600;
-  color: #2c3e50;
+  color: #3498db;
+}
+
+.date, .views, .comments {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.board-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 20px;
+}
+
+.like-section {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.like-btn, .dislike-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  background: #f8f9fa;
+  color: #6c757d;
+  min-width: 60px;
+  justify-content: center;
+}
+
+.like-btn:hover {
+  background: #e3f2fd;
+  border-color: #2196f3;
+  color: #2196f3;
+  transform: translateY(-1px);
+}
+
+.dislike-btn:hover {
+  background: #ffebee;
+  border-color: #f44336;
+  color: #f44336;
+  transform: translateY(-1px);
+}
+
+.like-btn.active {
+  background: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
+  border-color: #2196f3;
+  color: white;
+  box-shadow: 0 4px 15px rgba(33, 150, 243, 0.3);
+}
+
+.dislike-btn.active {
+  background: linear-gradient(135deg, #f44336 0%, #ff6b6b 100%);
+  border-color: #f44336;
+  color: white;
+  box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+}
+
+.like-btn:disabled, .dislike-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.like-display {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.like-info, .dislike-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  background: #f8f9fa;
+  border-radius: 15px;
 }
 
 .empty-state {
@@ -748,13 +922,80 @@ onMounted(() => {
 }
 
 .empty-state h3 {
-  color: #2c3e50;
+  font-size: 1.5em;
   margin-bottom: 10px;
+  color: #2c3e50;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 40px 0 20px 0;
+}
+
+.pagination-btn {
+  padding: 10px 20px;
+  border: 2px solid #e0e6ed;
+  background: white;
+  color: #2c3e50;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #3498db;
+  color: white;
+  border-color: #3498db;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-numbers {
+  display: flex;
+  gap: 5px;
+}
+
+.page-btn {
+  width: 40px;
+  height: 40px;
+  border: 2px solid #e0e6ed;
+  background: white;
+  color: #2c3e50;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.page-btn:hover {
+  background: #3498db;
+  color: white;
+  border-color: #3498db;
+}
+
+.page-btn.active {
+  background: #3498db;
+  color: white;
+  border-color: #3498db;
+}
+
+.page-info {
+  text-align: center;
+  color: #7f8c8d;
+  font-size: 14px;
+  margin-bottom: 20px;
 }
 
 .error-message {
   text-align: center;
-  padding: 40px;
+  padding: 40px 20px;
   color: #e74c3c;
 }
 
@@ -764,80 +1005,13 @@ onMounted(() => {
   background: #e74c3c;
   color: white;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
+  font-weight: 500;
 }
 
 .retry-btn:hover {
   background: #c0392b;
-}
-
-.pagination {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  margin: 30px 0;
-  padding: 20px;
-}
-
-.pagination-btn {
-  padding: 10px 16px;
-  background: #3498db;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-.pagination-btn:hover:not(:disabled) {
-  background: #2980b9;
-  transform: translateY(-1px);
-}
-
-.pagination-btn:disabled {
-  background: #bdc3c7;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.page-numbers {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.page-btn {
-  padding: 8px 12px;
-  background: white;
-  color: #3498db;
-  border: 2px solid #3498db;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  min-width: 40px;
-  transition: all 0.3s ease;
-}
-
-.page-btn:hover {
-  background: #3498db;
-  color: white;
-  transform: translateY(-1px);
-}
-
-.page-btn.active {
-  background: #3498db;
-  color: white;
-  box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
-}
-
-.page-info {
-  text-align: center;
-  color: #7f8c8d;
-  font-size: 14px;
-  margin-bottom: 20px;
 }
 
 @media (max-width: 768px) {
@@ -854,24 +1028,23 @@ onMounted(() => {
     min-width: 200px;
   }
   
+  .board-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+  }
+  
+  .board-actions {
+    margin-left: 0;
+    justify-content: center;
+  }
+  
   .board-meta {
-    flex-wrap: wrap;
-    gap: 10px;
+    justify-content: center;
   }
   
   .pagination {
     flex-wrap: wrap;
-    gap: 8px;
-  }
-  
-  .page-numbers {
-    gap: 3px;
-  }
-  
-  .page-btn {
-    padding: 6px 10px;
-    min-width: 35px;
-    font-size: 14px;
   }
 }
 </style> 

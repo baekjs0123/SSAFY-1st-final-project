@@ -85,6 +85,11 @@ export const boardApi = {
     return api.delete(`/crud/boards/${id}/`)
   },
 
+  // 게시글 좋아요/싫어요
+  likeBoard(id, data) {
+    return api.post(`/crud/boards/${id}/like/`, data)
+  },
+
   // 카테고리 목록 조회
   getCategories() {
     return api.get('/crud/boards/categories/')
@@ -116,6 +121,11 @@ export const commentApi = {
   // 댓글 삭제
   deleteComment(id) {
     return api.delete(`/crud/comments/${id}/`)
+  },
+
+  // 댓글 좋아요/싫어요
+  likeComment(id, data) {
+    return api.post(`/crud/comments/${id}/like/`, data)
   },
 
   // 답글 작성

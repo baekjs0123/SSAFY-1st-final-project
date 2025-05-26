@@ -1,14 +1,12 @@
 <template>
   <div class="main-page">
     <!-- 상단 로고 -->
-    <div class="brand-logo">
-      <div class="logo animated-text mt-5" ref="animatedLogo">
-        <span v-for="(char, index) in logoText" :key="index" 
-          :style="{ animationDelay: `${index * 150}ms` }"
-          class="char">
-          {{ char }}
-        </span>
-      </div>
+    <div class="logo animated-text mt-5" ref="animatedLogo">
+      <span v-for="(char, index) in titleText" :key="index" 
+        :style="{ animationDelay: `${index * 150}ms` }"
+        class="char">
+        {{ char }}
+      </span>
     </div>
 
     <div class="container">
@@ -207,8 +205,8 @@ export default {
       }, 3000);
     };
 
-    const titleText = "Right Now"
-    const logoText = "Right   Now"
+    const titleText = "Right   Now"
+    const animatedLogo = ref(null)
     const showHeroText = ref(false)
     const isKeywordLoading = ref(true)
     const financialKeywords = ref([])
@@ -446,8 +444,6 @@ export default {
       
       // 네비게이션 플래그 초기화
       sessionStorage.removeItem('navigatedFromOtherPage')
-
-
     })
     
     onUnmounted(() => {
@@ -461,7 +457,7 @@ export default {
       message,
       isSuccess,
       titleText,
-      logoText,
+      animatedLogo,
       showHeroText,
       isKeywordLoading,
       financialKeywords,
@@ -485,44 +481,42 @@ export default {
 
 
 <style scoped>
-.logo {
-  font-family: 'Dancing Script', cursive;
+/* 애니메이션 로고 스타일 */
+.logo.animated-text {
+  font-family: 'Great Vibes', cursive;
   font-size: 4rem;
   color: #ffffff;
   text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
   margin: 0;
   padding: 20px;
   position: relative;
-  display: inline-block;
-}
-
-.animated-text {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  margin: 0 auto;
-  font-size: 4rem;
-  font-weight: 700;
-  font-family: 'Dancing Script', cursive;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
-.char {
-  color: white;
+.logo.animated-text .char {
+  display: inline-block;
+  color: #ffffff;
   opacity: 0;
-  animation: typing 0.5s forwards;
+  transform: translateY(20px);
+  animation: fadeInUp 0.6s ease forwards;
   position: relative;
 }
 
-@keyframes typing {
+@keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(20px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
+
+
 
 .main-page {
   background: var(--darker-bg);
@@ -590,8 +584,8 @@ export default {
   color: #1a1a1a;
 }
 
-/* 애니메이션 텍스트 스타일 */
-.animated-text {
+/* 기본 애니메이션 텍스트 스타일 (다른 곳에서 사용) */
+.animated-text:not(.logo) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -605,7 +599,7 @@ export default {
   text-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
 }
 
-.char {
+.animated-text:not(.logo) .char {
   color: white;
   opacity: 0;
   animation: typing 0.5s forwards;
@@ -620,15 +614,6 @@ export default {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes underline {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }
 
