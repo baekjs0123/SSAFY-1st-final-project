@@ -245,7 +245,7 @@ watch(channelId, () => {
 .channel-page {
   font-family: 'Be Vietnam Pro', sans-serif;
   padding: 32px 24px;
-  max-width: 960px;
+  max-width: 1400px;
   margin: 32px auto;
   color: #1f2937;
   min-height: 100vh;

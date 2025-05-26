@@ -755,8 +755,11 @@ watch(selectedSido, () => {
 .bank-search-container {
   font-family: 'Be Vietnam Pro', sans-serif;
   background-color: #f8fafc;
+  max-width: 1400px;
+  margin: 0 auto;
+  border-radius: 15px;
   min-height: 100vh;
-  padding-top: 80px;
+  padding: 80px;
 }
 
 .header {
