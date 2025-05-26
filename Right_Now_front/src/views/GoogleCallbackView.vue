@@ -33,11 +33,22 @@ export default {
           // 메인 페이지로 리다이렉트
           router.push('/')
         } else {
-          throw new Error(data.error || '로그인에 실패했습니다.')
+          // 에러 메시지 처리
+          const errorMessage = data.error || '로그인에 실패했습니다.'
+          throw new Error(errorMessage)
         }
       } catch (error) {
         console.error('Google 로그인 에러:', error)
-        alert(error.message || '로그인 처리 중 오류가 발생했습니다.')
+        
+        // 에러 메시지에 따라 다른 처리
+        const errorMessage = error.message || '로그인 처리 중 오류가 발생했습니다.'
+        
+        if (errorMessage.includes('이메일이 이미 사용 중입니다')) {
+          alert('이 이메일은 이미 일반 회원가입으로 등록된 계정입니다.\n일반 로그인을 이용해주세요.')
+        } else {
+          alert(errorMessage)
+        }
+        
         router.push('/login')
       }
     }

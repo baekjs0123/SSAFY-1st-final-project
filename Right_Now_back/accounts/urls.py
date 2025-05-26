@@ -11,6 +11,10 @@ urlpatterns = [
     path('logout/', views.logout, name='logout'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     
+    # 중복 체크
+    path('check-username/', views.check_username_duplicate, name='check_username_duplicate'),
+    path('check-email/', views.check_email_duplicate, name='check_email_duplicate'),
+    
     # 사용자 프로필
     path('profile/', views.user_profile, name='user_profile'),
     path('profile/update/', views.update_profile, name='update_profile'),
