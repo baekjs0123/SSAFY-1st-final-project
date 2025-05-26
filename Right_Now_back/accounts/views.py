@@ -44,6 +44,60 @@ def register(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+def check_username_duplicate(request):
+    """아이디 중복 확인"""
+    User = get_user_model()
+    username = request.data.get('username')
+    
+    if not username:
+        return Response({
+            'error': '아이디를 입력해주세요.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 아이디 중복 확인
+    is_duplicate = User.objects.filter(username=username).exists()
+    
+    if is_duplicate:
+        return Response({
+            'available': False,
+            'message': '이미 사용 중인 아이디입니다.'
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'available': True,
+            'message': '사용 가능한 아이디입니다.'
+        }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def check_email_duplicate(request):
+    """이메일 중복 확인"""
+    User = get_user_model()
+    email = request.data.get('email')
+    
+    if not email:
+        return Response({
+            'error': '이메일을 입력해주세요.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 이메일 중복 확인
+    is_duplicate = User.objects.filter(email=email).exists()
+    
+    if is_duplicate:
+        return Response({
+            'available': False,
+            'message': '이미 사용 중인 이메일입니다.'
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'available': True,
+            'message': '사용 가능한 이메일입니다.'
+        }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
 def login(request):
     """1단계 로그인 - 이메일 인증 코드 발송"""
     serializer = UserLoginSerializer(data=request.data)
@@ -426,19 +480,27 @@ def google_callback(request):
         # 사용자 생성 또는 업데이트
         try:
             # 기존 사용자 찾기 (중복이 있을 경우 첫 번째 사용자 사용)
-            user = User.objects.filter(email=email).first()
+            existing_user = User.objects.filter(email=email).first()
             
-            if user:
-                # 기존 사용자의 경우 이름 업데이트
-                user.first_name = given_name
-                user.last_name = family_name
-                user.is_active = True  # 계정 활성화 상태 유지
-                user.save()
+            if existing_user:
+                # 기존 사용자가 일반 회원가입으로 생성된 경우 (소셜 로그인이 아닌 경우)
+                # username이 email과 다르면 일반 회원가입으로 생성된 계정으로 간주
+                if existing_user.username != existing_user.email:
+                    return Response({
+                        'error': '이메일이 이미 사용 중입니다. 일반 로그인을 이용해주세요.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                
+                # 소셜 로그인으로 생성된 기존 사용자의 경우 이름 업데이트
+                existing_user.first_name = given_name
+                existing_user.last_name = family_name
+                existing_user.is_active = True  # 계정 활성화 상태 유지
+                existing_user.save()
+                user = existing_user
                 created = False
             else:
-                # 새 사용자 생성
+                # 새 사용자 생성 (소셜 로그인용)
                 user = User.objects.create_user(
-                    username=email,
+                    username=email,  # 소셜 로그인의 경우 username을 email과 동일하게 설정
                     email=email,
                     first_name=given_name,
                     last_name=family_name,

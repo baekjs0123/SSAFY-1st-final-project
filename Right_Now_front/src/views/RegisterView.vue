@@ -3,41 +3,69 @@
     <div class="register-card">
       <div class="card-header">
         <h2 class="title">회원가입</h2>
-        <p class="subtitle">Right Now Finance와 함께 시작하세요</p>
+        <p class="subtitle">Right Now와 함께 시작하세요</p>
       </div>
       
       <form @submit.prevent="handleRegister" class="register-form">
         <div class="form-group">
           <label for="username">아이디 *</label>
-          <div class="input-wrapper">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="input-icon">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
-            <input
-              id="username"
-              v-model="formData.username"
-              type="text"
-              required
-              placeholder="아이디를 입력하세요"
-              :disabled="authStore.isLoading"
-            />
+          <div class="input-with-button">
+            <div class="input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="input-icon">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <input
+                id="username"
+                v-model="formData.username"
+                type="text"
+                required
+                placeholder="아이디를 입력하세요"
+                :disabled="authStore.isLoading"
+                @input="resetUsernameCheck"
+              />
+            </div>
+            <button 
+              type="button" 
+              @click="checkUsernameDuplicate" 
+              class="check-btn"
+              :disabled="!formData.username || isCheckingUsername"
+            >
+              {{ isCheckingUsername ? '확인 중...' : '중복 확인' }}
+            </button>
+          </div>
+          <div v-if="usernameCheckMessage" :class="['check-message', usernameCheckResult ? 'success' : 'error']">
+            {{ usernameCheckMessage }}
           </div>
         </div>
 
         <div class="form-group">
           <label for="email">이메일 *</label>
-          <div class="input-wrapper">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="input-icon">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
-            </svg>
-            <input
-              id="email"
-              v-model="formData.email"
-              type="email"
-              required
-              placeholder="이메일을 입력하세요"
-              :disabled="authStore.isLoading"
-            />
+          <div class="input-with-button">
+            <div class="input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="input-icon">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+              </svg>
+              <input
+                id="email"
+                v-model="formData.email"
+                type="email"
+                required
+                placeholder="이메일을 입력하세요"
+                :disabled="authStore.isLoading"
+                @input="resetEmailCheck"
+              />
+            </div>
+            <button 
+              type="button" 
+              @click="checkEmailDuplicate" 
+              class="check-btn"
+              :disabled="!formData.email || isCheckingEmail"
+            >
+              {{ isCheckingEmail ? '확인 중...' : '중복 확인' }}
+            </button>
+          </div>
+          <div v-if="emailCheckMessage" :class="['check-message', emailCheckResult ? 'success' : 'error']">
+            {{ emailCheckMessage }}
           </div>
         </div>
 
@@ -181,6 +209,15 @@ const formData = reactive({
 const errorMessage = ref('')
 const errors = ref({})
 
+// 중복 체크 관련 상태
+const isCheckingUsername = ref(false)
+const usernameCheckMessage = ref('')
+const usernameCheckResult = ref(null) // true: 사용 가능, false: 중복, null: 미확인
+
+const isCheckingEmail = ref(false)
+const emailCheckMessage = ref('')
+const emailCheckResult = ref(null) // true: 사용 가능, false: 중복, null: 미확인
+
 const handleRegister = async () => {
   errorMessage.value = ''
   errors.value = {}
@@ -194,6 +231,17 @@ const handleRegister = async () => {
   // 필수 필드 검증
   if (!formData.username || !formData.email || !formData.password) {
     errorMessage.value = '사용자명, 이메일, 비밀번호는 필수 입력 항목입니다.'
+    return
+  }
+
+  // 중복 체크 확인
+  if (usernameCheckResult.value !== true) {
+    errorMessage.value = '아이디 중복 확인을 완료해주세요.'
+    return
+  }
+
+  if (emailCheckResult.value !== true) {
+    errorMessage.value = '이메일 중복 확인을 완료해주세요.'
     return
   }
 
@@ -238,6 +286,70 @@ const handleGoogleLogin = async () => {
     errorMessage.value = 'Google 로그인 중 오류가 발생했습니다.'
     console.error('Google login failed:', error)
   }
+}
+
+// 아이디 중복 체크
+const checkUsernameDuplicate = async () => {
+  if (!formData.username) return
+  
+  isCheckingUsername.value = true
+  usernameCheckMessage.value = ''
+  
+  try {
+    const response = await axios.post('http://localhost:8000/accounts/check-username/', {
+      username: formData.username
+    })
+    
+    usernameCheckResult.value = response.data.available
+    usernameCheckMessage.value = response.data.message
+  } catch (error) {
+    usernameCheckResult.value = false
+    usernameCheckMessage.value = error.response?.data?.error || '중복 확인 중 오류가 발생했습니다.'
+  } finally {
+    isCheckingUsername.value = false
+  }
+}
+
+// 이메일 중복 체크
+const checkEmailDuplicate = async () => {
+  if (!formData.email) return
+  
+  // 이메일 형식 검증
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  if (!emailRegex.test(formData.email)) {
+    emailCheckResult.value = false
+    emailCheckMessage.value = '올바른 이메일 형식이 아닙니다.'
+    return
+  }
+  
+  isCheckingEmail.value = true
+  emailCheckMessage.value = ''
+  
+  try {
+    const response = await axios.post('http://localhost:8000/accounts/check-email/', {
+      email: formData.email
+    })
+    
+    emailCheckResult.value = response.data.available
+    emailCheckMessage.value = response.data.message
+  } catch (error) {
+    emailCheckResult.value = false
+    emailCheckMessage.value = error.response?.data?.error || '중복 확인 중 오류가 발생했습니다.'
+  } finally {
+    isCheckingEmail.value = false
+  }
+}
+
+// 아이디 입력 시 중복 체크 상태 초기화
+const resetUsernameCheck = () => {
+  usernameCheckMessage.value = ''
+  usernameCheckResult.value = null
+}
+
+// 이메일 입력 시 중복 체크 상태 초기화
+const resetEmailCheck = () => {
+  emailCheckMessage.value = ''
+  emailCheckResult.value = null
 }
 </script>
 
@@ -335,6 +447,61 @@ const handleGoogleLogin = async () => {
 .input-wrapper input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.input-with-button {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.input-with-button .input-wrapper {
+  flex: 1;
+}
+
+.check-btn {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  min-width: 100px;
+}
+
+.check-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.check-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.check-message {
+  font-size: 0.875rem;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.check-message.success {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.check-message.error {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .error-message {
