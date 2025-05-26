@@ -70,6 +70,26 @@ class Board(models.Model):
             print(f"조회수 증가 중 오류 발생: {e}")
             return False
 
+    @property
+    def likes_count(self):
+        """좋아요 수"""
+        return self.board_likes.filter(like_type='like').count()
+
+    @property
+    def dislikes_count(self):
+        """싫어요 수"""
+        return self.board_likes.filter(like_type='dislike').count()
+
+    def get_user_like_status(self, user):
+        """사용자의 좋아요/싫어요 상태 반환"""
+        if not user.is_authenticated:
+            return None
+        try:
+            like = self.board_likes.get(user=user)
+            return like.like_type
+        except BoardLike.DoesNotExist:
+            return None
+
 
 class Comment(models.Model):
     """댓글 모델"""
@@ -109,6 +129,26 @@ class Comment(models.Model):
     def is_reply(self):
         """답글인지 확인"""
         return self.parent_comment is not None
+
+    @property
+    def likes_count(self):
+        """좋아요 수"""
+        return self.comment_likes.filter(like_type='like').count()
+
+    @property
+    def dislikes_count(self):
+        """싫어요 수"""
+        return self.comment_likes.filter(like_type='dislike').count()
+
+    def get_user_like_status(self, user):
+        """사용자의 좋아요/싫어요 상태 반환"""
+        if not user.is_authenticated:
+            return None
+        try:
+            like = self.comment_likes.get(user=user)
+            return like.like_type
+        except CommentLike.DoesNotExist:
+            return None
 
 
 class BoardView(models.Model):
@@ -150,4 +190,86 @@ class BoardView(models.Model):
     def __str__(self):
         if self.user:
             return f"{self.user.username}이 {self.board.title} 조회"
-        return f"{self.ip_address}가 {self.board.title} 조회" 
+        return f"{self.ip_address}가 {self.board.title} 조회"
+
+
+class BoardLike(models.Model):
+    """게시글 좋아요/싫어요 모델"""
+    LIKE_CHOICES = [
+        ('like', '좋아요'),
+        ('dislike', '싫어요'),
+    ]
+    
+    board = models.ForeignKey(
+        Board,
+        on_delete=models.CASCADE,
+        related_name="board_likes",
+        verbose_name="게시글"
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="board_likes",
+        verbose_name="사용자"
+    )
+    like_type = models.CharField(
+        "좋아요 타입",
+        max_length=10,
+        choices=LIKE_CHOICES
+    )
+    created_at = models.DateTimeField("생성일", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "게시글 좋아요"
+        verbose_name_plural = "게시글 좋아요 목록"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['board', 'user'],
+                name='unique_board_user_like'
+            ),
+        ]
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username}이 {self.board.title}에 {self.get_like_type_display()}"
+
+
+class CommentLike(models.Model):
+    """댓글 좋아요/싫어요 모델"""
+    LIKE_CHOICES = [
+        ('like', '좋아요'),
+        ('dislike', '싫어요'),
+    ]
+    
+    comment = models.ForeignKey(
+        Comment,
+        on_delete=models.CASCADE,
+        related_name="comment_likes",
+        verbose_name="댓글"
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="comment_likes",
+        verbose_name="사용자"
+    )
+    like_type = models.CharField(
+        "좋아요 타입",
+        max_length=10,
+        choices=LIKE_CHOICES
+    )
+    created_at = models.DateTimeField("생성일", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "댓글 좋아요"
+        verbose_name_plural = "댓글 좋아요 목록"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['comment', 'user'],
+                name='unique_comment_user_like'
+            ),
+        ]
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username}이 댓글에 {self.get_like_type_display()}" 

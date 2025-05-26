@@ -15,6 +15,34 @@
       <div v-if="!isEditing" class="comment-body">
         <p class="comment-text">{{ comment.content }}</p>
         <div class="comment-footer">
+          <!-- 좋아요/싫어요 버튼 -->
+          <div v-if="authStore.isAuthenticated" class="like-buttons">
+            <button 
+              @click="handleLike('like')"
+              :class="['like-btn', { active: comment.user_like_status === 'like' }]"
+              :disabled="likeLoading"
+              :title="comment.user_like_status === 'like' ? '좋아요 취소' : '좋아요'"
+            >
+              <span class="emoji">👍</span>
+              <span class="count">{{ comment.likes_count || 0 }}</span>
+            </button>
+            <button 
+              @click="handleLike('dislike')"
+              :class="['dislike-btn', { active: comment.user_like_status === 'dislike' }]"
+              :disabled="likeLoading"
+              :title="comment.user_like_status === 'dislike' ? '싫어요 취소' : '싫어요'"
+            >
+              <span class="emoji">👎</span>
+              <span class="count">{{ comment.dislikes_count || 0 }}</span>
+            </button>
+          </div>
+          
+          <!-- 비로그인 사용자용 표시 -->
+          <div v-else class="like-display">
+            <span class="like-info">👍 {{ comment.likes_count || 0 }}</span>
+            <span class="dislike-info">👎 {{ comment.dislikes_count || 0 }}</span>
+          </div>
+          
           <button v-if="authStore.isAuthenticated && !comment.is_reply" @click="toggleReply" class="reply-btn">
             답글
           </button>
@@ -63,6 +91,7 @@
         :comment="reply"
         @edit="$emit('edit', $event.commentId, $event.content)"
         @delete="$emit('delete', $event)"
+        @like-updated="$emit('like-updated', $event)"
       />
     </div>
   </div>
@@ -71,6 +100,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
+import { commentApi } from '@/data/boardApi'
 
 // Props & Emits
 const props = defineProps({
@@ -80,7 +110,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['reply', 'edit', 'delete'])
+const emit = defineEmits(['reply', 'edit', 'delete', 'like-updated'])
 
 // Store
 const authStore = useAuthStore()
@@ -90,6 +120,7 @@ const isEditing = ref(false)
 const editContent = ref('')
 const showReplyForm = ref(false)
 const replyContent = ref('')
+const likeLoading = ref(false)
 
 // 수정 시작
 const startEdit = () => {
@@ -137,6 +168,36 @@ const submitReply = () => {
 const cancelReply = () => {
   showReplyForm.value = false
   replyContent.value = ''
+}
+
+// 댓글 좋아요/싫어요 처리
+const handleLike = async (likeType) => {
+  if (likeLoading.value) return
+  
+  try {
+    likeLoading.value = true
+    
+    const response = await commentApi.likeComment(props.comment.id, { like_type: likeType })
+    
+    // 댓글 데이터 업데이트
+    props.comment.likes_count = response.data.likes_count
+    props.comment.dislikes_count = response.data.dislikes_count
+    props.comment.user_like_status = response.data.user_like_status
+    
+    // 부모 컴포넌트에 업데이트 알림
+    emit('like-updated', {
+      commentId: props.comment.id,
+      likes_count: response.data.likes_count,
+      dislikes_count: response.data.dislikes_count,
+      user_like_status: response.data.user_like_status
+    })
+    
+  } catch (err) {
+    console.error('댓글 좋아요/싫어요 처리 실패:', err)
+    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+  } finally {
+    likeLoading.value = false
+  }
 }
 
 // 날짜 포맷팅 (정확한 생성일시 표시)
@@ -249,7 +310,85 @@ const formatDate = (dateString) => {
 }
 
 .comment-footer {
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.like-buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.like-btn, .dislike-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  background: #f8f9fa;
+  color: #6c757d;
+  min-width: 60px;
+  justify-content: center;
+}
+
+.like-btn:hover {
+  background: #e3f2fd;
+  border-color: #2196f3;
+  color: #2196f3;
+  transform: translateY(-1px);
+}
+
+.dislike-btn:hover {
+  background: #ffebee;
+  border-color: #f44336;
+  color: #f44336;
+  transform: translateY(-1px);
+}
+
+.like-btn.active {
+  background: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
+  border-color: #2196f3;
+  color: white;
+  box-shadow: 0 4px 15px rgba(33, 150, 243, 0.3);
+}
+
+.dislike-btn.active {
+  background: linear-gradient(135deg, #f44336 0%, #ff6b6b 100%);
+  border-color: #f44336;
+  color: white;
+  box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+}
+
+.like-btn:disabled, .dislike-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.like-display {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.like-info, .dislike-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #f8f9fa;
+  border-radius: 12px;
+  font-size: 12px;
 }
 
 .reply-btn {

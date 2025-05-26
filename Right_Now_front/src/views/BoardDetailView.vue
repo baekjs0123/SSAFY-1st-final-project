@@ -46,6 +46,36 @@
         <div class="content" v-html="formatContent(board.content)"></div>
       </div>
 
+      <!-- 좋아요/싫어요 섹션 -->
+      <div class="board-like-section">
+        <div v-if="authStore.isAuthenticated" class="like-buttons">
+          <button 
+            @click="handleLike('like')"
+            :class="['like-btn', { active: board.user_like_status === 'like' }]"
+            :disabled="likeLoading"
+            :title="board.user_like_status === 'like' ? '좋아요 취소' : '좋아요'"
+          >
+            <span class="emoji">👍</span>
+            <span class="text">좋아요</span>
+            <span class="count">({{ board.likes_count || 0 }})</span>
+          </button>
+          <button 
+            @click="handleLike('dislike')"
+            :class="['dislike-btn', { active: board.user_like_status === 'dislike' }]"
+            :disabled="likeLoading"
+            :title="board.user_like_status === 'dislike' ? '싫어요 취소' : '싫어요'"
+          >
+            <span class="emoji">👎</span>
+            <span class="text">싫어요</span>
+            <span class="count">({{ board.dislikes_count || 0 }})</span>
+          </button>
+        </div>
+        <div v-else class="like-display">
+          <span class="like-info">👍 좋아요 {{ board.likes_count || 0 }}개</span>
+          <span class="dislike-info">👎 싫어요 {{ board.dislikes_count || 0 }}개</span>
+        </div>
+      </div>
+
       <!-- 댓글 섹션 -->
       <div class="comments-section">
         <div class="comments-header">
@@ -83,6 +113,7 @@
             @reply="handleReply"
             @edit="handleEditComment"
             @delete="handleDeleteComment"
+            @like-updated="handleCommentLikeUpdated"
           />
         </div>
       </div>
@@ -113,6 +144,7 @@ const board = ref(null)
 const loading = ref(false)
 const error = ref('')
 const newComment = ref('')
+const likeLoading = ref(false)
 
 // 전체 댓글 수 계산 (답글 포함)
 const totalCommentsCount = computed(() => {
@@ -231,6 +263,34 @@ const handleDeleteComment = async (commentId) => {
     console.error('댓글 삭제 실패:', err)
     alert('댓글 삭제 중 오류가 발생했습니다.')
   }
+}
+
+// 좋아요/싫어요 처리
+const handleLike = async (likeType) => {
+  if (likeLoading.value) return
+  
+  try {
+    likeLoading.value = true
+    
+    const response = await boardApi.likeBoard(board.value.id, { like_type: likeType })
+    
+    // 게시글 데이터 업데이트
+    board.value.likes_count = response.data.likes_count
+    board.value.dislikes_count = response.data.dislikes_count
+    board.value.user_like_status = response.data.user_like_status
+    
+  } catch (err) {
+    console.error('좋아요/싫어요 처리 실패:', err)
+    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+  } finally {
+    likeLoading.value = false
+  }
+}
+
+// 댓글 좋아요/싫어요 업데이트 처리
+const handleCommentLikeUpdated = (data) => {
+  // 댓글 좋아요/싫어요 상태가 업데이트되었을 때 필요한 처리
+  console.log('댓글 좋아요/싫어요 업데이트:', data)
 }
 
 // 날짜 포맷팅 (정확한 생성일시 표시)
@@ -443,6 +503,101 @@ onMounted(() => {
   line-height: 1.8;
   color: #2c3e50;
   word-break: break-word;
+}
+
+.board-like-section {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 30px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  text-align: center;
+}
+
+.like-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  align-items: center;
+}
+
+.like-btn, .dislike-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: 2px solid transparent;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  background: #f8f9fa;
+  color: #6c757d;
+  min-width: 120px;
+  justify-content: center;
+}
+
+.like-btn:hover {
+  background: #e3f2fd;
+  border-color: #2196f3;
+  color: #2196f3;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(33, 150, 243, 0.2);
+}
+
+.dislike-btn:hover {
+  background: #ffebee;
+  border-color: #f44336;
+  color: #f44336;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(244, 67, 54, 0.2);
+}
+
+.like-btn.active {
+  background: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
+  border-color: #2196f3;
+  color: white;
+  box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
+  transform: translateY(-2px);
+}
+
+.dislike-btn.active {
+  background: linear-gradient(135deg, #f44336 0%, #ff6b6b 100%);
+  border-color: #f44336;
+  color: white;
+  box-shadow: 0 6px 20px rgba(244, 67, 54, 0.4);
+  transform: translateY(-2px);
+}
+
+.like-btn:disabled, .dislike-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.like-btn .emoji, .dislike-btn .emoji {
+  font-size: 20px;
+}
+
+.like-display {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  align-items: center;
+  font-size: 16px;
+  color: #6c757d;
+}
+
+.like-info, .dislike-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #f8f9fa;
+  border-radius: 20px;
+  font-weight: 500;
 }
 
 .comments-section {

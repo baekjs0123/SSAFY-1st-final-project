@@ -3,8 +3,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from django.shortcuts import get_object_or_404
-from django.db.models import Q
-from .models import Board, Comment
+from django.db.models import Q, Count, Case, When, IntegerField
+from .models import Board, Comment, BoardLike, CommentLike
 from .serializers import (
     BoardListSerializer,
     BoardDetailSerializer,
@@ -42,8 +42,24 @@ class BoardViewSet(viewsets.ModelViewSet):
         return BoardDetailSerializer
     
     def get_queryset(self):
-        """쿼리셋 필터링"""
-        queryset = Board.objects.select_related('author').prefetch_related('comments')
+        """쿼리셋 필터링 및 정렬"""
+        queryset = Board.objects.select_related('author').prefetch_related('comments', 'board_likes')
+        
+        # 좋아요 수 어노테이션 추가
+        queryset = queryset.annotate(
+            likes_count_db=Count(
+                Case(
+                    When(board_likes__like_type='like', then=1),
+                    output_field=IntegerField()
+                )
+            ),
+            dislikes_count_db=Count(
+                Case(
+                    When(board_likes__like_type='dislike', then=1),
+                    output_field=IntegerField()
+                )
+            )
+        )
         
         # 카테고리 필터
         category = self.request.query_params.get('category')
@@ -63,6 +79,19 @@ class BoardViewSet(viewsets.ModelViewSet):
         author = self.request.query_params.get('author')
         if author == 'me' and self.request.user.is_authenticated:
             queryset = queryset.filter(author=self.request.user)
+        
+        # 정렬 기능 (좋아요 수가 많은 순서대로, 동일하면 최신순)
+        ordering = self.request.query_params.get('ordering', 'popular')
+        if ordering == 'popular':
+            queryset = queryset.order_by('-likes_count_db', '-created_at')
+        elif ordering == 'latest':
+            queryset = queryset.order_by('-created_at')
+        elif ordering == 'oldest':
+            queryset = queryset.order_by('created_at')
+        elif ordering == 'views':
+            queryset = queryset.order_by('-views', '-created_at')
+        else:
+            queryset = queryset.order_by('-likes_count_db', '-created_at')
         
         return queryset
     
@@ -88,6 +117,44 @@ class BoardViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
+    
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def like(self, request, pk=None):
+        """게시글 좋아요/싫어요"""
+        board = self.get_object()
+        like_type = request.data.get('like_type')  # 'like' 또는 'dislike'
+        
+        if like_type not in ['like', 'dislike']:
+            return Response(
+                {'error': '올바른 좋아요 타입을 선택해주세요.'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 기존 좋아요/싫어요 확인
+        existing_like = BoardLike.objects.filter(board=board, user=request.user).first()
+        
+        if existing_like:
+            if existing_like.like_type == like_type:
+                # 같은 타입이면 취소 (삭제)
+                existing_like.delete()
+                message = f"{like_type} 취소"
+            else:
+                # 다른 타입이면 변경
+                existing_like.like_type = like_type
+                existing_like.save()
+                message = f"{like_type}로 변경"
+        else:
+            # 새로운 좋아요/싫어요 생성
+            BoardLike.objects.create(board=board, user=request.user, like_type=like_type)
+            message = f"{like_type} 추가"
+        
+        # 업데이트된 좋아요/싫어요 수 반환
+        return Response({
+            'message': message,
+            'likes_count': board.likes_count,
+            'dislikes_count': board.dislikes_count,
+            'user_like_status': board.get_user_like_status(request.user)
+        })
     
     @action(detail=False, methods=['get'])
     def categories(self, request):
@@ -117,8 +184,8 @@ class CommentViewSet(viewsets.ModelViewSet):
     
     def get_permissions(self):
         """액션별 권한 설정"""
-        if self.action in ['create', 'reply']:
-            # 댓글 작성과 답글 작성은 로그인한 사용자 누구나 가능
+        if self.action in ['create', 'reply', 'like']:
+            # 댓글 작성, 답글 작성, 좋아요는 로그인한 사용자 누구나 가능
             permission_classes = [IsAuthenticated]
         else:
             # 수정, 삭제는 작성자만 가능
@@ -135,9 +202,28 @@ class CommentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """특정 게시글의 댓글만 반환"""
         board_pk = self.request.query_params.get('board')
+        queryset = Comment.objects.select_related('author').prefetch_related('comment_likes')
+        
         if board_pk:
-            return Comment.objects.filter(board_id=board_pk).select_related('author')
-        return Comment.objects.select_related('author')
+            queryset = queryset.filter(board_id=board_pk)
+        
+        # 정렬 기능
+        ordering = self.request.query_params.get('ordering', 'latest')
+        if ordering == 'popular':
+            # 좋아요 수 기준 정렬
+            queryset = queryset.annotate(
+                likes_count_db=Count(
+                    Case(
+                        When(comment_likes__like_type='like', then=1),
+                        output_field=IntegerField()
+                    )
+                )
+            ).order_by('-likes_count_db', '-created_at')
+        else:
+            # 기본: 최신순
+            queryset = queryset.order_by('created_at')
+        
+        return queryset
     
     def perform_create(self, serializer):
         """댓글 생성"""
@@ -166,6 +252,44 @@ class CommentViewSet(viewsets.ModelViewSet):
             return Response(response_serializer.data, status=status.HTTP_201_CREATED)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def like(self, request, pk=None):
+        """댓글 좋아요/싫어요"""
+        comment = self.get_object()
+        like_type = request.data.get('like_type')  # 'like' 또는 'dislike'
+        
+        if like_type not in ['like', 'dislike']:
+            return Response(
+                {'error': '올바른 좋아요 타입을 선택해주세요.'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 기존 좋아요/싫어요 확인
+        existing_like = CommentLike.objects.filter(comment=comment, user=request.user).first()
+        
+        if existing_like:
+            if existing_like.like_type == like_type:
+                # 같은 타입이면 취소 (삭제)
+                existing_like.delete()
+                message = f"{like_type} 취소"
+            else:
+                # 다른 타입이면 변경
+                existing_like.like_type = like_type
+                existing_like.save()
+                message = f"{like_type}로 변경"
+        else:
+            # 새로운 좋아요/싫어요 생성
+            CommentLike.objects.create(comment=comment, user=request.user, like_type=like_type)
+            message = f"{like_type} 추가"
+        
+        # 업데이트된 좋아요/싫어요 수 반환
+        return Response({
+            'message': message,
+            'likes_count': comment.likes_count,
+            'dislikes_count': comment.dislikes_count,
+            'user_like_status': comment.get_user_like_status(request.user)
+        })
     
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def my_comments(self, request):
