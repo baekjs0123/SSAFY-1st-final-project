@@ -153,7 +153,14 @@ def main():
                 print("\n⚠️ 실제 금리 변경 이메일 테스트에 실패했습니다.")
         else:
             print("\n⚠️ HTML 이메일 테스트에 실패했습니다.")
-    else:        print("\n❌ 기본 이메일 설정에 문제가 있습니다.")        print("네이버 메일 설정을 확인해주세요:")        print("1. 네이버 메일 > 환경설정 > POP3/IMAP 설정 > POP3/SMTP 사용함 체크")        print("2. 네이버 앱 비밀번호 설정 (2차 인증 필요)")        print("3. .env 파일의 EMAIL_HOST_PASSWORD에 앱 비밀번호 입력")        print("4. Django 서버 재시작")        print("5. 상세한 설정 방법은 '네이버설정가이드.md' 참조")
+    else:
+        print("\n❌ 기본 이메일 설정에 문제가 있습니다.")
+        print("네이버 메일 설정을 확인해주세요:")
+        print("1. 네이버 메일 > 환경설정 > POP3/IMAP 설정 > POP3/SMTP 사용함 체크")
+        print("2. 네이버 앱 비밀번호 설정 (2차 인증 필요)")
+        print("3. .env 파일의 EMAIL_HOST_PASSWORD에 앱 비밀번호 입력")
+        print("4. Django 서버 재시작")
+        print("5. 상세한 설정 방법은 '네이버설정가이드.md' 참조")
 
 
 if __name__ == '__main__':
