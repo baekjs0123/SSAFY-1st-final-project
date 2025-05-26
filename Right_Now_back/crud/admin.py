@@ -47,7 +47,7 @@ class CommentAdmin(admin.ModelAdmin):
         'get_short_content', 
         'author', 
         'board', 
-        'parent_comment', 
+        'parent_comment',
         'created_at'
     ]
     list_filter = [
@@ -68,4 +68,7 @@ class CommentAdmin(admin.ModelAdmin):
     def get_short_content(self, obj):
         """짧은 내용 표시"""
         return obj.content[:50] + '...' if len(obj.content) > 50 else obj.content
-    get_short_content.short_description = '내용' 
+    get_short_content.short_description = '내용'
+
+
+ 

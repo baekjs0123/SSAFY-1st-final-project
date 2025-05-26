@@ -33,12 +33,18 @@ export const useAuthStore = defineStore('auth', () => {
   })
   const username = computed(() => user.value?.username || '')
   
-  // 표시용 이름 (성+이름 또는 username)
+  // 표시용 이름 (로그인 방식에 따라 다르게 표시)
   const displayName = computed(() => {
-    if (user.value?.last_name && user.value?.first_name) {
-      return `${user.value.last_name}${user.value.first_name}`
+    if (!user.value?.username) return ''
+    
+    // 구글 로그인인지 확인 (username이 이메일 형태인 경우)
+    if (user.value.username.includes('@')) {
+      // 구글 로그인: @gmail.com을 뺀 앞부분만 표시
+      return user.value.username.split('@')[0]
+    } else {
+      // 일반 로그인: username 그대로 표시 (예: buriburi)
+      return user.value.username
     }
-    return user.value?.username || ''
   })
 
   // 토큰 검증 및 사용자 정보 복원
