@@ -776,13 +776,18 @@ export default {
 }
 
 .products-table th {
-  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  background: linear-gradient(135deg, 
+    rgba(99, 102, 241, 0.95) 0%, 
+    rgba(79, 70, 229, 0.9) 50%, 
+    rgba(67, 56, 202, 0.85) 100%);
   color: white;
   font-weight: 600;
   position: sticky;
   top: 0;
   z-index: 1;
   border: none;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .term-header {
@@ -911,9 +916,14 @@ export default {
 }
 
 .interest-rates-table th {
-  background: linear-gradient(to right, rgba(99, 102, 241, 0.9), rgba(6, 182, 212, 0.9));
+  background: linear-gradient(135deg, 
+    rgba(99, 102, 241, 0.95) 0%, 
+    rgba(79, 70, 229, 0.9) 50%, 
+    rgba(67, 56, 202, 0.85) 100%);
   color: white;
   font-weight: 600;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .interest-rates-table tr:hover {

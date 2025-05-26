@@ -314,14 +314,39 @@ onMounted(() => {
 
 .board-title {
   font-size: 2.5em;
-  color: #2c3e50;
-  margin-bottom: 10px;
+  background: linear-gradient(135deg, #7c3aed 0%, #06b6d4 30%, #10b981 60%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 12px;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  position: relative;
+}
+
+.board-title::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 3px;
+  background: linear-gradient(90deg, #7c3aed, #06b6d4, #10b981);
+  border-radius: 2px;
+  opacity: 0.6;
 }
 
 .board-subtitle {
-  color: #7f8c8d;
-  font-size: 1.1em;
+  color: #0ea5e9;
+  font-size: 1.2em;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  line-height: 1.5;
+  margin-top: 12px;
+  opacity: 0.95;
+  text-shadow: 0 1px 3px rgba(14, 165, 233, 0.1);
 }
 
 .board-controls {
