@@ -1,96 +1,154 @@
 <template>
   <div class="commodity-compare">
-    <h2 class="title">현물 상품 비교</h2>
+    <div class="main-container">
+      <h2 class="title">현물 상품 비교</h2>
 
-    <div class="content-container">
-      <!-- 필터링 사이드바 -->
-      <div class="sidebar">
-        <div class="filter-box">
-          <h3>검색 조건</h3>
-          
-          <div class="filter-item">
-            <label for="commodity-select">금/은 선택하기</label>
-            <select v-model="selectedCommodity" id="commodity-select" @change="onCommodityChange">
-              <option value="gold">금 (Gold)</option>
-              <option value="silver">은 (Silver)</option>
-            </select>
+      <div class="content-container">
+        <!-- 필터링 사이드바 -->
+        <div class="sidebar">
+          <div class="filter-box">
+            <h3>검색 조건</h3>
+            
+            <div class="filter-item">
+              <label for="commodity-select">금/은 선택하기</label>
+              <select v-model="selectedCommodity" id="commodity-select" @change="onCommodityChange">
+                <option value="gold">금 (Gold)</option>
+                <option value="silver">은 (Silver)</option>
+              </select>
+            </div>
+            
+            <div class="filter-item">
+              <label for="start-date">시작일:</label>
+              <div class="date-input">
+                <input 
+                  type="date" 
+                  v-model="startDate" 
+                  id="start-date"
+                  @change="onDateChange"
+                >
+              </div>
+            </div>
+            
+            <div class="filter-item">
+              <label for="end-date">종료일:</label>
+              <div class="date-input">
+                <input 
+                  type="date" 
+                  v-model="endDate" 
+                  id="end-date"
+                  @change="onDateChange"
+                >
+              </div>
+            </div>
+            
+            <div class="filter-item">
+              <button @click="resetFilters" class="reset-btn">필터 초기화</button>
+            </div>
           </div>
-          
-          <div class="filter-item">
-            <label for="start-date">시작일:</label>
-            <div class="date-input">
-              <input 
-                type="date" 
-                v-model="startDate" 
-                id="start-date"
-                @change="onDateChange"
-              >
+
+          <!-- 실시간 가격 정보 박스 -->
+          <div class="realtime-price-box">
+            <h4>{{ commodityLabel }} 실시간 가격 정보</h4>
+            
+            <div v-if="realtimeLoading" class="loading-small">
+              실시간 가격 업데이트 중...
+            </div>
+            
+            <div v-else-if="realtimePrice" class="price-info">
+              <!-- 현재 가격 -->
+              <div class="current-price-section">
+                <div class="price-label">현재 가격:</div>
+                <div class="price-value">${{ realtimePrice ? realtimePrice.toFixed(2) : '0.00' }}</div>
+                <div class="price-unit">USD/T.oz</div>
+              </div>
+              
+              <!-- 마지막 업데이트 -->
+              <div class="last-update-section">
+                <span>마지막 업데이트: {{ lastUpdated }}</span>
+              </div>
+              
+              <!-- 변동 정보 -->
+              <div v-if="priceChangeData" class="price-change-info">
+                <h5>{{ priceChangeData.is_default_date ? '최근 데이터' : priceChangeData.start_date }} 대비 변동</h5>
+                <div class="change-details">
+                  <div class="change-row">
+                    <span class="change-label">시작일 가격:</span>
+                    <span class="change-value">${{ priceChangeData.start_price.toFixed(2) }}</span>
+                  </div>
+                  <div class="change-row">
+                    <span class="change-label">변동 금액:</span>
+                    <span class="change-value" :class="{'price-up': priceChangeData.is_increase, 'price-down': !priceChangeData.is_increase}">
+                      {{ priceChangeData.is_increase ? '+' : '' }}${{ priceChangeData.price_change.toFixed(2) }}
+                    </span>
+                  </div>
+                  <div class="change-row">
+                    <span class="change-label">변동률:</span>
+                    <span class="change-value" :class="{'price-up': priceChangeData.is_increase, 'price-down': !priceChangeData.is_increase}">
+                      {{ priceChangeData.is_increase ? '+' : '' }}{{ priceChangeData.price_change_percent.toFixed(2) }}%
+                    </span>
+                  </div>
+                </div>
+                <!-- 자동 업데이트 컨트롤 -->
+
+                <div class="filter-item">
+                  <button @click="toggleAutoRefresh" class="reset-btn mt-3">
+                    {{ autoRefreshEnabled ? '자동 업데이트 중지' : '자동 업데이트 시작' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <div v-else-if="realtimeError" class="error-message-small">
+              <p>실시간 가격 조회 실패</p>
+              <p class="error-detail">{{ realtimeError }}</p>
+              <button @click="fetchRealtimePrice" class="retry-btn-small">다시 시도</button>
             </div>
           </div>
           
-          <div class="filter-item">
-            <label for="end-date">종료일:</label>
-            <div class="date-input">
-              <input 
-                type="date" 
-                v-model="endDate" 
-                id="end-date"
-                @change="onDateChange"
-              >
-            </div>
-          </div>
-          
-          <div class="filter-item">
-            <button @click="resetFilters" class="reset-btn">필터 초기화</button>
-          </div>
-        </div>
-
-        <div class="info-box">
-          <div v-if="currentPriceInfo" class="price-info">
-            <h4>{{ commodityLabel }} 가격 정보</h4>
-            <p><strong>현재 가격:</strong> ${{ currentPriceInfo.price.toFixed(2) }}</p>
-            <p><strong>날짜:</strong> {{ currentPriceInfo.date }}</p>
-            <p class="change" :class="{'price-up': isPriceUp, 'price-down': !isPriceUp}">
-              <strong>변동:</strong> {{ priceChange }} ({{ priceChangePercent }}%)
-            </p>
-          </div>
-        </div>
       </div>
 
-      <!-- 메인 콘텐츠 영역 -->
-      <div class="main-content">
-        <!-- 로딩 표시 -->
-        <div v-if="loading" class="loading">
-          데이터를 불러오는 중입니다...
-        </div>
-
-        <!-- API 에러 표시 -->
-        <div v-else-if="apiError" class="error-message">
-          <p>데이터를 불러오는 중 오류가 발생했습니다.</p>
-          <p class="error-detail">{{ apiError }}</p>
-        </div>
-
-        <!-- 차트 영역 -->
-        <div v-else class="chart-container">
-          <div class="chart-header">
-            <h3>{{ commodityLabel }} 가격 변동 추이</h3>
-            <p class="date-range">{{ formatDateRange }}</p>
-          </div>
-          <div class="chart-wrapper" :style="{ visibility: chartReady ? 'visible' : 'hidden' }">
+        <!-- 메인 콘텐츠 영역 -->
+        <div class="main-content">
+          <!-- 차트 영역 (항상 DOM에 존재) -->
+          <div class="chart-container">
+            <div class="chart-header">
+              <h3>{{ commodityLabel }} 가격 변동 추이</h3>
+            </div>
+          
+          <!-- 차트 래퍼 (항상 존재) -->
+          <div class="chart-wrapper">
+            <!-- 캔버스는 항상 DOM에 존재 -->
             <canvas 
               ref="chartCanvas" 
               :key="chartKey"
-              v-show="chartReady"
+              style="width: 100%; height: 420px; max-height: 420px;"
             ></canvas>
           </div>
           
-          <!-- 데이터 없음 표시 -->
-          <div v-if="filteredData.length === 0 && !loading" class="no-data-overlay">
+          <!-- 오버레이들 -->
+          <!-- 로딩 오버레이 -->
+          <div v-if="loading" class="chart-overlay loading-overlay">
+            <div class="loading">
+              데이터를 불러오는 중입니다...
+            </div>
+          </div>
+
+          <!-- API 에러 오버레이 -->
+          <div v-else-if="apiError" class="chart-overlay error-overlay">
+            <div class="error-message">
+              <p>데이터를 불러오는 중 오류가 발생했습니다.</p>
+              <p class="error-detail">{{ apiError }}</p>
+            </div>
+          </div>
+          
+          <!-- 데이터 없음 오버레이 -->
+          <div v-else-if="filteredData.length === 0" class="chart-overlay no-data-overlay">
             <p>선택한 기간에 표시할 데이터가 없습니다.</p>
             <button @click="resetFilters" class="reset-filters-btn">모든 기간 보기</button>
           </div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 </template>
@@ -118,6 +176,15 @@ export default {
     const apiError = ref(null);
     const chartReady = ref(false);
     const chartKey = ref(0); // 차트 재생성을 위한 키
+
+    // 실시간 가격 관련 상태
+    const realtimePrice = ref(null);
+    const realtimeLoading = ref(false);
+    const realtimeError = ref(null);
+    const lastUpdated = ref('');
+    const priceChangeData = ref(null);
+    const autoRefreshEnabled = ref(true);
+    const refreshInterval = ref(null);
 
     // 계산된 속성
     const commodityLabel = computed(() => {
@@ -168,10 +235,103 @@ export default {
       return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
     };
 
-    const resetFilters = () => {
+    const resetFilters = async () => {
       startDate.value = '';
       endDate.value = '';
       filterAndUpdateChart();
+      
+      // 필터 초기화 후 가격 변동 재계산
+      await fetchPriceChange();
+    };
+
+    // 실시간 가격 조회
+    const fetchRealtimePrice = async () => {
+      realtimeLoading.value = true;
+      realtimeError.value = null;
+      
+      try {
+        const response = await axios.get('/finance/crawl-samsung-prices/');
+        
+        if (response.data.success) {
+          const commodityData = response.data.data[selectedCommodity.value];
+          realtimePrice.value = commodityData.price;
+          lastUpdated.value = formatDateTime(response.data.timestamp);
+          
+          // 항상 가격 변동 계산 (시작일이 없으면 마지막 데이터 기준)
+          await fetchPriceChange();
+        } else {
+          throw new Error(response.data.error || '가격 조회 실패');
+        }
+      } catch (error) {
+        console.error('실시간 가격 조회 오류:', error);
+        realtimeError.value = error.response?.data?.error || error.message || '가격 조회 중 오류가 발생했습니다.';
+      } finally {
+        realtimeLoading.value = false;
+      }
+    };
+
+    // 가격 변동 계산
+    const fetchPriceChange = async () => {
+      try {
+        const params = {
+          type: selectedCommodity.value
+        };
+        
+        // 시작일이 있으면 추가
+        if (startDate.value) {
+          params.start_date = startDate.value;
+        }
+        
+        console.log('가격 변동 계산 시작:', params);
+        
+        const response = await axios.get('/finance/price-change/', {
+          params: params
+        });
+        
+        if (response.data.success) {
+          priceChangeData.value = response.data.data;
+          console.log('가격 변동 계산 완료:', response.data.data);
+        }
+      } catch (error) {
+        console.error('가격 변동 계산 오류:', error);
+        priceChangeData.value = null;
+      }
+    };
+
+    // 날짜/시간 포맷팅
+    const formatDateTime = (dateTimeString) => {
+      const date = new Date(dateTimeString);
+      return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    };
+
+    // 자동 업데이트 토글
+    const toggleAutoRefresh = () => {
+      autoRefreshEnabled.value = !autoRefreshEnabled.value;
+      
+      if (autoRefreshEnabled.value) {
+        startAutoRefresh();
+      } else {
+        stopAutoRefresh();
+      }
+    };
+
+    // 자동 업데이트 시작
+    const startAutoRefresh = () => {
+      if (refreshInterval.value) {
+        clearInterval(refreshInterval.value);
+      }
+      
+      refreshInterval.value = setInterval(() => {
+        fetchRealtimePrice();
+      }, 30000); // 30초마다 업데이트
+    };
+
+    // 자동 업데이트 중지
+    const stopAutoRefresh = () => {
+      if (refreshInterval.value) {
+        clearInterval(refreshInterval.value);
+        refreshInterval.value = null;
+      }
     };
 
     // 안전한 차트 제거 함수
@@ -220,148 +380,202 @@ export default {
     const filterDataByDateRange = () => {
       const data = selectedCommodity.value === 'gold' ? goldData.value : silverData.value;
       
-      if (!startDate.value && !endDate.value) {
-        return data;
+      if (!data || data.length === 0) {
+        return [];
+      }
+      
+      // 종료일이 설정되지 않았으면 데이터의 마지막 날짜로 자동 설정
+      let effectiveEndDate = endDate.value;
+      if (!effectiveEndDate && data.length > 0) {
+        const lastDate = data[data.length - 1].date;
+        effectiveEndDate = lastDate;
+      }
+      
+      if (!startDate.value && !effectiveEndDate) {
+        return [...data]; // 원본 데이터 복사본 반환
       }
       
       return data.filter(item => {
-        const itemDate = new Date(item.date);
-        const start = startDate.value ? new Date(startDate.value) : new Date(0);
-        const end = endDate.value ? new Date(endDate.value) : new Date(8640000000000000);
-        
-        return itemDate >= start && itemDate <= end;
+        try {
+          const itemDate = new Date(item.date);
+          if (isNaN(itemDate.getTime())) {
+            console.warn('Invalid date:', item.date);
+            return false;
+          }
+          
+          const start = startDate.value ? new Date(startDate.value) : new Date('1900-01-01');
+          const end = effectiveEndDate ? new Date(effectiveEndDate) : new Date('2100-12-31');
+          
+          return itemDate >= start && itemDate <= end;
+        } catch (error) {
+          console.warn('Date filtering error:', error, item);
+          return false;
+        }
       });
     };
 
-    // 차트 데이터 업데이트 및 렌더링
-    const filterAndUpdateChart = async () => {
-      // 데이터 필터링
-      filteredData.value = filterDataByDateRange();
-      
-      // 현재 가격 정보 업데이트
+    // 차트 업데이트
+    const updateCurrentPriceInfo = () => {
       if (filteredData.value.length > 0) {
+        const latestData = filteredData.value[filteredData.value.length - 1];
         currentPriceInfo.value = {
-          price: filteredData.value[filteredData.value.length - 1].price,
-          date: formatDate(filteredData.value[filteredData.value.length - 1].date)
+          price: latestData.price,
+          date: latestData.date
         };
       } else {
         currentPriceInfo.value = null;
       }
-      
-      // 차트 렌더링
-      await renderChart();
     };
 
-    // 안전한 차트 렌더링
-    const renderChart = async () => {
-      // 기존 차트 완전 제거
-      safelyDestroyChart();
-      chartReady.value = false;
+    // 필터 및 차트 업데이트
+    const filterAndUpdateChart = () => {
+      console.log('filterAndUpdateChart 호출됨');
+      filteredData.value = filterDataByDateRange();
+      console.log('필터링된 데이터 수:', filteredData.value.length);
+      updateCurrentPriceInfo();
       
-      // 데이터가 없으면 종료
+      // 데이터가 있으면 차트 즉시 업데이트
+      if (filteredData.value.length > 0) {
+        updateChart();
+      } else {
+        console.warn('필터링된 데이터가 없습니다');
+        chartReady.value = false;
+      }
+    };
+
+        // 차트 생성/업데이트
+    const updateChart = () => {
+      console.log('updateChart 호출됨, 데이터 수:', filteredData.value.length);
+      
+      if (!chartCanvas.value) {
+        console.error('차트 캔버스가 없습니다');
+        return;
+      }
+      
       if (filteredData.value.length === 0) {
+        console.warn('표시할 데이터가 없습니다');
+        chartReady.value = false;
         return;
       }
 
-      // DOM 준비 대기
-      await nextTick();
-      
-      // 약간의 지연 후 차트 생성 (DOM이 완전히 준비될 시간 확보)
-      setTimeout(async () => {
+      // 기존 차트가 있으면 데이터만 업데이트 (성능 개선)
+      if (chartInstance.value && chartReady.value) {
+        console.log('기존 차트 업데이트');
         try {
-          // 캔버스 요소 확인
-          if (!chartCanvas.value) {
-            console.warn('캔버스 요소가 준비되지 않았습니다.');
-            return;
-          }
-
-          // 2D 컨텍스트 확인
-          const ctx = chartCanvas.value.getContext('2d');
-          if (!ctx) {
-            console.warn('캔버스 컨텍스트를 가져올 수 없습니다.');
-            return;
-          }
-
-          // 차트 데이터 준비
           const labels = filteredData.value.map(item => formatDate(item.date));
           const prices = filteredData.value.map(item => item.price);
           
-          // 차트 색상 설정
-          const isGold = selectedCommodity.value === 'gold';
-          const color = isGold ? 'rgba(255, 215, 0, 1)' : 'rgba(192, 192, 192, 1)';
-          const backgroundColor = isGold ? 'rgba(255, 215, 0, 0.2)' : 'rgba(192, 192, 192, 0.2)';
+          chartInstance.value.data.labels = labels;
+          chartInstance.value.data.datasets[0].data = prices;
+          chartInstance.value.data.datasets[0].label = `${commodityLabel.value} 가격 (USD)`;
+          chartInstance.value.data.datasets[0].borderColor = selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0';
+          chartInstance.value.data.datasets[0].pointBackgroundColor = selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0';
+          chartInstance.value.data.datasets[0].pointBorderColor = selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0';
+          chartInstance.value.options.plugins.title.text = `${commodityLabel.value} 가격 추이`;
           
-          // 데이터셋 설정
-          const datasetConfig = {
+          chartInstance.value.update('none'); // 애니메이션 없이 업데이트
+          return;
+        } catch (error) {
+          console.error('차트 업데이트 중 오류:', error);
+          // 오류 발생 시 새 차트 생성
+        }
+      }
+
+      // 새 차트 생성
+      console.log('새 차트 생성');
+      safelyDestroyChart();
+
+      try {
+        const ctx = chartCanvas.value.getContext('2d');
+        const labels = filteredData.value.map(item => formatDate(item.date));
+        const prices = filteredData.value.map(item => item.price);
+        
+        console.log('차트 데이터:', { labels: labels.length, prices: prices.length });
+        
+        if (labels.length === 0 || prices.length === 0) {
+          console.error('차트 데이터가 비어있습니다');
+          return;
+        }
+
+              chartInstance.value = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
             label: `${commodityLabel.value} 가격 (USD)`,
             data: prices,
-            borderColor: color,
-            backgroundColor: backgroundColor,
+            borderColor: selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0',
             borderWidth: 2,
-            tension: 0.3,
+            fill: false,
+            tension: 0.1,
             pointRadius: 0,
-            pointHoverRadius: 5,
-            fill: false
-          };
-          
-          // 차트 생성
-          chartInstance.value = new Chart(ctx, {
-            type: 'line',
-            data: {
-              labels: labels,
-              datasets: [datasetConfig]
+            pointHoverRadius: 4,
+            pointBackgroundColor: selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0',
+            pointBorderColor: selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0',
+            pointBorderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            title: {
+              display: false
             },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              animation: {
-                duration: 0 // 애니메이션 비활성화로 DOM 오류 방지
+            legend: {
+              display: false
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              titleColor: 'white',
+              bodyColor: 'white',
+              borderColor: selectedCommodity.value === 'gold' ? '#FFD700' : '#C0C0C0',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: '날짜'
               },
-              plugins: {
-                legend: {
-                  position: 'top',
-                },
-                tooltip: {
-                  mode: 'index',
-                  intersect: false,
-                  callbacks: {
-                    label: function(context) {
-                      return `${context.dataset.label}: $${context.raw.toFixed(2)}`;
-                    }
-                  }
-                }
+              grid: {
+                display: true,
+                color: 'rgba(0, 0, 0, 0.05)',
+                lineWidth: 1
               },
-              scales: {
-                x: {
-                  ticks: {
-                    maxTicksLimit: 10
-                  },
-                  grid: {
-                    display: false
-                  }
-                },
-                y: {
-                  ticks: {
-                    callback: function(value) {
-                      return '$' + value.toFixed(2);
-                    }
-                  },
-                  grid: {
-                    color: 'rgba(200, 200, 200, 0.2)'
-                  }
-                }
+              ticks: {
+                maxTicksLimit: 8
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: '가격 (USD)'
+              },
+              grid: {
+                display: true,
+                color: 'rgba(0, 0, 0, 0.05)',
+                lineWidth: 1
               }
             }
-          });
-          
-          chartReady.value = true;
-          console.log(`${selectedCommodity.value} 차트 렌더링 완료: ${prices.length}개 데이터 포인트`);
-          
-        } catch (error) {
-          console.error('차트 렌더링 중 오류:', error);
-          chartReady.value = false;
+          },
+          interaction: {
+            intersect: false,
+            mode: 'index'
+          }
         }
-      }, 200);
+      });
+
+      chartReady.value = true;
+      console.log('차트 생성 완료');
+      
+      } catch (error) {
+        console.error('차트 생성 중 오류:', error);
+        chartReady.value = false;
+      }
     };
 
     // 상품 데이터 로드
@@ -384,11 +598,17 @@ export default {
             params: { type: selectedCommodity.value }
           });
           
+          console.log('API 응답:', response.status, response.data);
+          
           if (response.data && response.data.data && response.data.data.length > 0) {
+            console.log('원본 데이터 샘플:', response.data.data.slice(0, 3));
+            
             const formattedData = response.data.data.map(item => ({
               date: item.Date,
-              price: parseFloat(item.Price || 0)
+              price: parseFloat(item.Price || item.price || 0)
             }));
+            
+            console.log('변환된 데이터 샘플:', formattedData.slice(0, 3));
             
             // 날짜 순으로 정렬
             formattedData.sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -401,6 +621,7 @@ export default {
             
             console.log(`${selectedCommodity.value} 데이터 로드 완료: ${formattedData.length}개 항목`);
           } else {
+            console.error('유효하지 않은 API 응답:', response.data);
             throw new Error('API에서 유효한 데이터를 반환하지 않았습니다');
           }
         } else {
@@ -419,14 +640,11 @@ export default {
         }
       }
       
-      // 로딩 완료
-      loading.value = false;
+              // 차트 업데이트 (즉시 실행으로 성능 개선)
+      filterAndUpdateChart();
       
-      // 차트 업데이트
-      await nextTick();
-      setTimeout(() => {
-        filterAndUpdateChart();
-      }, 100);
+      // 로딩 완료 (차트 업데이트 후)
+      loading.value = false;
     };
 
     // 이벤트 핸들러
@@ -440,104 +658,167 @@ export default {
       
       // 새 데이터 로드
       await fetchCommodityData();
+      
+      // 실시간 가격 업데이트
+      await fetchRealtimePrice();
     };
 
     const onDateChange = () => {
       console.log('날짜 필터 변경됨');
+      
+      // 차트를 즉시 업데이트 (UI 반응 속도 향상)
       filterAndUpdateChart();
+      
+      // 가격 변동 계산은 병렬로 실행 (블로킹 없이)
+      fetchPriceChange();
     };
 
     // 라이프사이클 훅
     onMounted(async () => {
       console.log('CommodityCompareView 마운트됨');
-      await nextTick();
-      fetchCommodityData();
+      
+      try {
+        // DOM이 완전히 렌더링될 때까지 대기
+        await nextTick();
+        
+        console.log('캔버스 ref 상태:', chartCanvas.value);
+        
+        if (!chartCanvas.value) {
+          console.error('캔버스 요소를 찾을 수 없습니다');
+          return;
+        }
+        
+        console.log('캔버스 요소 확인됨');
+        
+        // 초기 데이터 로드
+        await fetchCommodityData();
+        
+        // 실시간 가격 조회
+        await fetchRealtimePrice();
+        
+        // 자동 업데이트 시작
+        if (autoRefreshEnabled.value) {
+          startAutoRefresh();
+        }
+        
+        console.log('초기화 완료');
+        
+      } catch (error) {
+        console.error('컴포넌트 초기화 중 오류:', error);
+      }
     });
 
     onUnmounted(() => {
       console.log('CommodityCompareView 언마운트됨');
       safelyDestroyChart();
+      stopAutoRefresh();
     });
 
     return {
+      // 기존 상태
       loading,
       selectedCommodity,
       startDate,
       endDate,
       chartCanvas,
+      goldData,
+      silverData,
+      filteredData,
       currentPriceInfo,
+      apiError,
+      chartReady,
+      chartKey,
+      
+      // 실시간 가격 상태
+      realtimePrice,
+      realtimeLoading,
+      realtimeError,
+      lastUpdated,
+      priceChangeData,
+      autoRefreshEnabled,
+      
+      // 계산된 속성
       commodityLabel,
       formatDateRange,
       isPriceUp,
       priceChange,
       priceChangePercent,
+      
+      // 메소드
+      formatDate,
       resetFilters,
+      fetchRealtimePrice,
+      fetchPriceChange,
+      toggleAutoRefresh,
       onCommodityChange,
-      onDateChange,
-      apiError,
-      filteredData,
-      chartReady,
-      chartKey
+      onDateChange
     };
   }
-};
+}
 </script>
 
 <style scoped>
 .commodity-compare {
-  padding: 20px;
-  max-width: 1400px;
+  padding: 60px;
   margin: 0 auto;
+  max-width: 1400px;
   position: relative;
   z-index: 1;
-  background-color: white;
+  background: #f8f9fa;
   border-radius: 15px;
   box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
 }
 
+.main-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 25px;
+}
+
 .title {
   text-align: center;
-  margin-bottom: 30px;
-  font-size: 28px;
-  font-weight: 700;
-  background: linear-gradient(to right, var(--primary), var(--secondary));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  display: inline-block;
-  width: 100%;
+  color: #333;
+  margin-bottom: 25px;
+  font-size: 1.6rem;
+  font-weight: 600;
 }
 
 .content-container {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 25px;
+  min-height: 500px;
+  align-items: start;
+}
+
+/* 사이드바 스타일 */
+.sidebar {
   display: flex;
+  flex-direction: column;
   gap: 20px;
 }
 
-.sidebar {
-  width: 300px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 90px;
-  height: fit-content;
-  align-self: flex-start;
-}
-
-.filter-box, .info-box {
-  background-color: white;
-  border-radius: 10px;
+.filter-box, .realtime-price-box {
+  background: #f8f9fa;
+  border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  margin-bottom: 20px;
+  border: 1px solid #e9ecef;
 }
 
-.filter-box h3, .info-box h4 {
-  margin-top: 0;
-  margin-bottom: 15px;
+.realtime-price-box {
+  min-height: 350px;
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.filter-box h3, .realtime-price-box h4 {
+  margin: 0 0 20px 0;
   color: #333;
-  font-size: 18px;
-  border-bottom: 1px solid rgba(99, 102, 241, 0.3);
-  padding-bottom: 10px;
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 
 .filter-item {
@@ -546,109 +827,219 @@ export default {
 
 .filter-item label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-weight: 500;
-  color: #555;
-}
-
-.filter-item select, 
-.filter-item input,
-.date-input input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  background-color: #f9f9ff;
-  color: #333;
-  border-radius: 5px;
+  color: #495057;
   font-size: 14px;
-  box-sizing: border-box;
-  transition: all 0.3s ease;
 }
 
-.filter-item select:focus,
-.filter-item input:focus,
-.date-input input:focus {
-  border-color: var(--primary);
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
-}
-
-.date-input {
-  display: flex;
-  gap: 5px;
-  flex-wrap: nowrap;
+.filter-item select,
+.filter-item input {
   width: 100%;
-  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 14px;
+  background: white;
 }
 
 .reset-btn {
   width: 100%;
-  background-color: #f3f4f6;
-  color: #374151;
-  border: 1px solid #d1d5db;
-  border-radius: 5px;
-  padding: 10px 15px;
+  background: #6c757d;
+  color: white;
+  border: none;
+  padding: 10px;
+  border-radius: 4px;
   cursor: pointer;
+  font-size: 14px;
   font-weight: 500;
-  transition: all 0.3s ease;
+  transition: background-color 0.3s;
 }
 
 .reset-btn:hover {
-  background-color: #e5e7eb;
+  background: #5a6268;
 }
 
-.price-info {
-  margin-top: 5px;
+/* 실시간 가격 정보 스타일 */
+.current-price-section {
+  text-align: left;
+  margin-bottom: 15px;
+  padding: 15px;
+  background: white;
+  border-radius: 8px;
+  border-left: 4px solid #007bff;
 }
 
-.price-info p {
-  margin: 8px 0;
+.price-label {
+  font-weight: 500;
+  color: #495057;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+
+.price-value {
+  font-size: 1.6rem;
+  font-weight: bold;
+  color: #007bff;
+  margin-bottom: 3px;
+}
+
+.price-unit {
+  font-size: 13px;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.last-update-section {
+  text-align: center;
+  font-size: 12px;
+  color: #6c757d;
+  margin-bottom: 15px;
+  padding: 8px;
+  background: #e9ecef;
+  border-radius: 4px;
+}
+
+.price-change-info {
+  border-top: 1px solid #dee2e6;
+  padding-top: 15px;
+  margin-top: 15px;
+}
+
+.price-change-info h5 {
+  margin: 0 0 15px 0;
+  color: #2c3e50;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.change-details {
+  background: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.change-row {
   display: flex;
   justify-content: space-between;
-  font-size: 15px;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 14px;
 }
 
-.price-info strong {
+.change-row:last-child {
+  margin-bottom: 0;
+}
+
+.change-label {
+  color: #495057;
+  font-weight: 500;
+}
+
+.change-value {
   font-weight: 600;
   color: #333;
 }
 
-.change {
-  display: flex;
-  align-items: center;
-  font-weight: 500;
-}
-
 .price-up {
-  color: #16a34a;
+  color: #dc3545 !important;
+  font-weight: 700 !important;
 }
 
 .price-down {
-  color: #dc2626;
+  color: #28a745 !important;
+  font-weight: 700 !important;
 }
 
+.retry-btn-small {
+  background: #6c757d;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 8px;
+  transition: background-color 0.3s;
+}
+
+.retry-btn-small:hover {
+  background: #5a6268;
+}
+
+.error-detail {
+  font-size: 11px;
+  color: #6c757d;
+  margin-top: 5px;
+}
+
+.loading-small {
+  text-align: center;
+  padding: 15px;
+  color: #6c757d;
+  font-size: 13px;
+}
+
+.error-message-small {
+  text-align: center;
+  color: #dc3545;
+  font-size: 13px;
+}
+
+/* 메인 콘텐츠 스타일 */
 .main-content {
-  flex-grow: 1;
-  min-width: 0;
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 20px;
+  border: 1px solid #e9ecef;
+  height: fit-content;
+}
+
+.auto-update-control {
+  text-align: right;
+  margin-bottom: 20px;
+}
+
+.auto-update-btn {
+  background: #6c757d;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.3s;
+}
+
+.auto-update-btn:hover {
+  background: #5a6268;
 }
 
 .loading {
   text-align: center;
-  padding: 50px;
-  font-size: 18px;
+  padding: 40px;
   color: #666;
-  background-color: #f9fafb;
-  border-radius: 10px;
-  border: 1px dashed #d1d5db;
+  font-size: 1.1rem;
+}
+
+.error-message {
+  text-align: center;
+  padding: 40px;
+  color: #dc3545;
+}
+
+.error-detail {
+  font-size: 0.9rem;
+  margin-top: 10px;
+  color: #666;
 }
 
 .chart-container {
-  background: white;
-  border-radius: 10px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-  padding: 20px;
-  border: 1px solid rgba(99, 102, 241, 0.1);
   position: relative;
+  height: 500px;
+  max-height: 500px;
 }
 
 .chart-header {
@@ -656,100 +1047,115 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e9ecef;
 }
 
 .chart-header h3 {
-  font-size: 20px;
-  color: #333;
   margin: 0;
+  color: #333;
+  font-size: 1.2rem;
+  font-weight: 600;
 }
 
-.date-range {
-  color: #666;
+.chart-period {
+  color: #6c757d;
   font-size: 14px;
+  background: #fff;
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
 }
 
 .chart-wrapper {
-  height: 500px;
   position: relative;
+  height: 420px;
+  max-height: 420px;
+  width: 100%;
+  overflow: hidden;
 }
 
-.error-message {
-  text-align: center;
-  padding: 40px;
-  font-size: 18px;
-  color: #dc2626;
-  background-color: #fef2f2;
-  border-radius: 10px;
-  border: 1px solid #fecaca;
-}
-
-.error-detail {
-  margin-top: 10px;
-  font-size: 14px;
-  color: #666;
-  word-break: break-word;
-}
-
-.no-data-overlay {
+/* 차트 오버레이 스타일 */
+.chart-overlay {
   position: absolute;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(255, 255, 255, 0.8);
+  right: 0;
+  bottom: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
-  border-radius: 10px;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
   z-index: 10;
 }
 
-.no-data-overlay p {
-  margin-bottom: 15px;
-  font-size: 18px;
-  color: #666;
+.loading-overlay {
+  background: rgba(248, 249, 250, 0.95);
+}
+
+.error-overlay {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.no-data-overlay {
+  background: rgba(255, 255, 255, 0.9);
+  flex-direction: column;
   text-align: center;
+  color: #666;
 }
 
 .reset-filters-btn {
-  background-color: #f3f4f6;
-  color: #374151;
-  border: 1px solid #d1d5db;
-  border-radius: 5px;
-  padding: 10px 15px;
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
   cursor: pointer;
-  font-weight: 500;
-  transition: all 0.3s ease;
+  margin-top: 10px;
+  transition: background-color 0.3s;
 }
 
 .reset-filters-btn:hover {
-  background-color: #e5e7eb;
+  background: #0056b3;
 }
 
+/* 반응형 디자인 */
 @media (max-width: 768px) {
+  .commodity-compare {
+    padding: 10px;
+  }
+  
+  .main-container {
+    padding: 20px;
+  }
+  
   .content-container {
-    flex-direction: column;
+    grid-template-columns: 1fr;
+    gap: 15px;
   }
   
   .sidebar {
-    width: 100%;
-    position: relative;
-    top: 0;
+    order: 2;
   }
   
-  .chart-wrapper {
-    height: 300px;
+  .main-content {
+    order: 1;
   }
   
   .chart-header {
     flex-direction: column;
     align-items: flex-start;
+    gap: 10px;
   }
   
-  .chart-header h3 {
-    margin-bottom: 10px;
+  .chart-wrapper {
+    height: 300px;
+    max-height: 300px;
+  }
+  
+  .realtime-price-box {
+    min-height: auto;
+    max-height: none;
   }
 }
 </style> 
