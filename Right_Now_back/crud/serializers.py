@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Board, Comment
+from .models import Board, Comment, BoardLike, CommentLike
 
 User = get_user_model()
 
@@ -30,13 +30,17 @@ class CommentSerializer(serializers.ModelSerializer):
     replies = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
+    likes_count = serializers.ReadOnlyField()
+    dislikes_count = serializers.ReadOnlyField()
+    user_like_status = serializers.SerializerMethodField()
     
     class Meta:
         model = Comment
         fields = [
             'id', 'content', 'author', 'parent_comment',
             'created_at', 'updated_at', 'is_reply',
-            'replies', 'can_edit', 'can_delete'
+            'replies', 'can_edit', 'can_delete',
+            'likes_count', 'dislikes_count', 'user_like_status'
         ]
         read_only_fields = ['author', 'created_at', 'updated_at']
     
@@ -60,6 +64,13 @@ class CommentSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             return obj.author == request.user
         return False
+    
+    def get_user_like_status(self, obj):
+        """현재 사용자의 좋아요/싫어요 상태"""
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.get_user_like_status(request.user)
+        return None
 
 
 class BoardListSerializer(serializers.ModelSerializer):
@@ -67,17 +78,28 @@ class BoardListSerializer(serializers.ModelSerializer):
     author = AuthorSerializer(read_only=True)
     comments_count = serializers.SerializerMethodField()
     category_display = serializers.CharField(source='get_category_display', read_only=True)
+    likes_count = serializers.ReadOnlyField()
+    dislikes_count = serializers.ReadOnlyField()
+    user_like_status = serializers.SerializerMethodField()
     
     class Meta:
         model = Board
         fields = [
             'id', 'title', 'author', 'category', 'category_display',
-            'views', 'comments_count', 'created_at', 'updated_at'
+            'views', 'comments_count', 'likes_count', 'dislikes_count',
+            'user_like_status', 'created_at', 'updated_at'
         ]
     
     def get_comments_count(self, obj):
         """댓글 수 반환"""
         return obj.comments.count()
+    
+    def get_user_like_status(self, obj):
+        """현재 사용자의 좋아요/싫어요 상태"""
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.get_user_like_status(request.user)
+        return None
 
 
 class BoardDetailSerializer(serializers.ModelSerializer):
@@ -88,6 +110,9 @@ class BoardDetailSerializer(serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     can_edit = serializers.SerializerMethodField()
     can_delete = serializers.SerializerMethodField()
+    likes_count = serializers.ReadOnlyField()
+    dislikes_count = serializers.ReadOnlyField()
+    user_like_status = serializers.SerializerMethodField()
     
     class Meta:
         model = Board
@@ -99,6 +124,9 @@ class BoardDetailSerializer(serializers.ModelSerializer):
             'category', 
             'category_display',
             'views', 
+            'likes_count',
+            'dislikes_count',
+            'user_like_status',
             'created_at', 
             'updated_at', 
             'comments', 
@@ -135,6 +163,13 @@ class BoardDetailSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             return obj.author == request.user
         return False
+    
+    def get_user_like_status(self, obj):
+        """현재 사용자의 좋아요/싫어요 상태"""
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.get_user_like_status(request.user)
+        return None
 
 
 class BoardCreateUpdateSerializer(serializers.ModelSerializer):
