@@ -15,9 +15,13 @@ class AuthorSerializer(serializers.ModelSerializer):
     
     def get_display_name(self, obj):
         """표시용 이름 반환"""
-        if obj.last_name and obj.first_name:
-            return f"{obj.last_name}{obj.first_name}"
-        return obj.username
+        # 구글 로그인인지 확인 (username이 이메일 형태인 경우)
+        if '@' in obj.username:
+            # 구글 로그인: @gmail.com을 뺀 앞부분만 표시
+            return obj.username.split('@')[0]
+        else:
+            # 일반 로그인: username 그대로 표시 (예: buriburi)
+            return obj.username
 
 
 class CommentSerializer(serializers.ModelSerializer):
