@@ -1,12 +1,22 @@
 <script setup>
-import { RouterView } from 'vue-router'
-import { onMounted, ref } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
+import { onMounted, ref, computed } from 'vue'
 import NavBar from './components/NavBar.vue'
+import Footer from './components/Footer.vue'
 import GlobalChatbot from './components/GlobalChatbot.vue'
 import NotificationSystem from './components/NotificationSystem.vue'
 import ConfirmDialog, { setConfirmDialogInstance } from './components/ConfirmDialog.vue'
 
 const confirmDialog = ref(null)
+const route = useRoute()
+
+// Footer를 숨길 페이지들 정의
+const hideFooterPages = ['login', 'register', 'profile']
+
+// 현재 페이지에서 Footer를 보여줄지 결정
+const showFooter = computed(() => {
+  return !hideFooterPages.includes(route.name)
+})
 
 onMounted(() => {
   // ConfirmDialog 인스턴스를 전역에서 사용할 수 있도록 설정
@@ -22,6 +32,10 @@ onMounted(() => {
     <main>
       <RouterView />
     </main>
+    
+    <!-- Footer 컴포넌트 (특정 페이지에서만 표시) -->
+    <Footer v-if="showFooter" />
+    
     <!-- 글로벌 챗봇 컴포넌트 -->
     <GlobalChatbot />
     
@@ -92,6 +106,7 @@ main {
   flex: 1;
   padding: 20px;
   margin-top: 70px; /* 네비게이션 바 높이만큼 여백 추가 */
+  min-height: calc(100vh - 70px); /* 최소 높이 보장 */
 }
 
 /* 기존 navbar 스타일 제거 (NavBar.vue에서 관리) */
