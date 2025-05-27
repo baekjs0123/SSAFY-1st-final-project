@@ -339,7 +339,7 @@ export default {
           }, { headers })
 
           const data = response.data
-          const botResponse = data.response
+          const botResponse = data.response || data.error || '응답을 받을 수 없습니다.'
           
           chatMessages.value.push({
             type: 'bot',

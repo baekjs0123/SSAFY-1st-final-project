@@ -89,7 +89,7 @@
         v-for="reply in comment.replies" 
         :key="reply.id"
         :comment="reply"
-        @edit="$emit('edit', $event.commentId, $event.content)"
+        @edit="$emit('edit', $event)"
         @delete="$emit('delete', $event)"
         @like-updated="$emit('like-updated', $event)"
       />
@@ -133,7 +133,7 @@ const startEdit = () => {
 const saveEdit = () => {
   if (!editContent.value.trim()) return
   
-  emit('edit', props.comment.id, editContent.value.trim())
+  emit('edit', { commentId: props.comment.id, content: editContent.value.trim() })
   isEditing.value = false
 }
 
