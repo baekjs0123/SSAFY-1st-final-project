@@ -169,6 +169,12 @@ def verify_email_code(request):
             'error': '유효하지 않은 인증 요청입니다.'
         }, status=status.HTTP_400_BAD_REQUEST)
     
+    # 만료된 인증 코드 자동 정리
+    if user.auto_clear_expired_verification():
+        return Response({
+            'error': '인증 코드가 만료되었습니다. 새로운 인증 코드를 요청해주세요.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
     # 인증 코드 확인
     if user.is_verification_code_valid(verification_code):
         # 인증 성공 - JWT 토큰 발급
@@ -592,3 +598,165 @@ def get_user_info(access_token):
         raise ValueError('Failed to get user info from Google')
     
     return email, given_name, family_name
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def check_user_subscriptions(request):
+    """회원탈퇴 전 가입한 상품 확인"""
+    user = request.user
+    
+    # finance 앱의 UserSubscription 모델에서 사용자가 가입한 상품 조회
+    from finance.models import UserSubscription
+    
+    subscriptions = UserSubscription.objects.filter(user=user)
+    
+    if subscriptions.exists():
+        # 가입한 상품이 있는 경우
+        subscription_list = []
+        for subscription in subscriptions:
+            subscription_list.append({
+                'id': subscription.id,
+                'product_type': subscription.get_product_type_display(),
+                'product_name': subscription.product_name,
+                'bank_name': subscription.bank_name,
+                'subscribed_at': subscription.subscribed_at.strftime('%Y-%m-%d'),
+            })
+        
+        return Response({
+            'has_subscriptions': True,
+            'message': '가입한 금융상품이 있어 회원탈퇴가 불가능합니다. 먼저 가입한 상품을 해지해주세요.',
+            'subscriptions': subscription_list
+        }, status=status.HTTP_200_OK)
+    else:
+        # 가입한 상품이 없는 경우
+        return Response({
+            'has_subscriptions': False,
+            'message': '회원탈퇴가 가능합니다.'
+        }, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def request_withdrawal_verification(request):
+    """회원탈퇴 인증 코드 요청"""
+    user = request.user
+    
+    # 가입한 상품이 있는지 다시 한번 확인
+    from finance.models import UserSubscription
+    if UserSubscription.objects.filter(user=user).exists():
+        return Response({
+            'error': '가입한 금융상품이 있어 회원탈퇴가 불가능합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 이메일이 없는 경우
+    if not user.email:
+        return Response({
+            'error': '등록된 이메일이 없어 인증을 진행할 수 없습니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 인증 코드 생성 및 이메일 발송
+    verification_code = user.generate_verification_code()
+    user.is_temp_authenticated = True
+    user.save()
+    
+    # 이메일 발송
+    email_sent = send_verification_email(user, verification_code, is_withdrawal=True)
+    
+    if email_sent:
+        return Response({
+            'message': f'{user.email}로 회원탈퇴 인증 코드를 발송했습니다.',
+            'email': user.email
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'error': '인증 이메일 발송에 실패했습니다. 다시 시도해주세요.'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_withdrawal_code(request):
+    """회원탈퇴 인증 코드 확인 및 탈퇴 처리"""
+    user = request.user
+    verification_code = request.data.get('verification_code')
+    
+    if not verification_code:
+        return Response({
+            'error': '인증 코드가 필요합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 만료된 인증 코드 자동 정리
+    if user.auto_clear_expired_verification():
+        return Response({
+            'error': '인증 코드가 만료되었습니다. 새로운 인증 코드를 요청해주세요.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 인증 코드 확인
+    if not user.is_verification_code_valid(verification_code):
+        return Response({
+            'error': '인증 코드가 잘못되었거나 만료되었습니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    # 가입한 상품이 있는지 최종 확인
+    from finance.models import UserSubscription
+    if UserSubscription.objects.filter(user=user).exists():
+        return Response({
+            'error': '가입한 금융상품이 있어 회원탈퇴가 불가능합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        # 사용자의 모든 토큰 무효화
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+        outstanding_tokens = OutstandingToken.objects.filter(user=user)
+        for outstanding_token in outstanding_tokens:
+            try:
+                BlacklistedToken.objects.get_or_create(token=outstanding_token)
+            except:
+                pass
+        
+        # 사용자 계정 삭제
+        username = user.username
+        user.delete()
+        
+        return Response({
+            'message': f'{username}님의 계정이 성공적으로 삭제되었습니다.'
+        }, status=status.HTTP_200_OK)
+        
+    except Exception as e:
+        return Response({
+            'error': '회원탈퇴 처리 중 오류가 발생했습니다.'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def check_verification_status(request):
+    """인증 상태 확인 (만료 체크 포함)"""
+    user = request.user
+    
+    # 만료된 인증 코드 자동 정리
+    if user.auto_clear_expired_verification():
+        return Response({
+            'expired': True,
+            'message': '인증 코드가 만료되었습니다.'
+        }, status=status.HTTP_200_OK)
+    
+    # 인증 코드가 있는지 확인
+    if user.verification_code and user.verification_code_created_at:
+        # 남은 시간 계산
+        from django.utils import timezone
+        time_diff = timezone.now() - user.verification_code_created_at
+        remaining_seconds = max(0, 300 - int(time_diff.total_seconds()))
+        
+        return Response({
+            'expired': False,
+            'has_code': True,
+            'remaining_seconds': remaining_seconds,
+            'message': f'인증 코드가 활성화되어 있습니다. 남은 시간: {remaining_seconds}초'
+        }, status=status.HTTP_200_OK)
+    else:
+        return Response({
+            'expired': False,
+            'has_code': False,
+            'message': '활성화된 인증 코드가 없습니다.'
+        }, status=status.HTTP_200_OK)
