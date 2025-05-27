@@ -518,8 +518,8 @@ def generate_recommendation(user_profile, chat_context):
 **🔐 이중 보안 인증 시스템**
 
 <div align="center">
-<img src="README-IMG/로그인.png" alt="로그인" style="width: 45%; max-width: 400px;"/> <br>
-<img src="README-IMG/로그인이중보안.png" alt="로그인 이중보안" style="width: 45%; max-width: 400px;"/> <br>
+<img src="README-IMG/로그인.PNG" alt="로그인" style="width: 45%; max-width: 400px;"/> <br>
+<img src="README-IMG/로그인이중보안.PNG" alt="로그인 이중보안" style="width: 45%; max-width: 400px;"/> <br>
 <img src="README-IMG/로그인_인증코드.png" alt="로그인 인증코드" style="width: 45%; max-width: 400px;"/>
 </div>
 
