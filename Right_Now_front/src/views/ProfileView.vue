@@ -111,13 +111,19 @@
               <div 
                 v-for="subscription in subscriptions" 
                 :key="subscription.id"
-                class="product-card"
+                class="product-card clickable"
+                @click="goToProductDetail(subscription)"
               >
                 <div class="product-header">
                   <div class="product-type">
                     {{ subscription.product_type === 'deposit' ? '예금' : '적금' }}
                   </div>
-                  <div class="product-date">{{ formatDate(subscription.subscribed_at) }}</div>
+                  <div class="product-header-right">
+                    <div class="product-date">{{ formatDate(subscription.subscribed_at) }}</div>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="click-icon">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                  </div>
                 </div>
                 <div class="product-name">{{ subscription.product_name }}</div>
                 <div class="product-bank">{{ subscription.bank_name }}</div>
@@ -134,6 +140,9 @@
                     <span class="detail-label">최고금리</span>
                     <span class="detail-value highlight">{{ subscription.max_interest_rate }}%</span>
                   </div>
+                </div>
+                <div class="product-footer">
+                  <span class="detail-link">상세보기</span>
                 </div>
               </div>
             </div>
@@ -350,6 +359,18 @@ const formatCurrency = (amount) => {
 const handleLogout = async () => {
   await authStore.logout()
   router.push('/')
+}
+
+// 상품 상세페이지로 이동
+const goToProductDetail = (subscription) => {
+  const productType = subscription.product_type
+  const productCode = subscription.product_code
+  
+  if (productType === 'deposit') {
+    router.push(`/deposit/${productCode}`)
+  } else if (productType === 'saving') {
+    router.push(`/saving/${productCode}`)
+  }
 }
 
 // 은행 목록 조회
@@ -1034,6 +1055,10 @@ onMounted(async () => {
   transition: all 0.3s ease;
 }
 
+.product-card.clickable {
+  cursor: pointer;
+}
+
 .product-card:hover {
   background: rgba(17, 24, 39, 0.6);
   border-color: rgba(99, 102, 241, 0.3);
@@ -1041,11 +1066,38 @@ onMounted(async () => {
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
 }
 
+.product-card.clickable:hover {
+  background: rgba(17, 24, 39, 0.7);
+  border-color: rgba(99, 102, 241, 0.5);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(99, 102, 241, 0.2);
+}
+
 .product-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
+}
+
+.product-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.click-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+  opacity: 0.6;
+}
+
+.product-card.clickable:hover .click-icon {
+  color: var(--accent);
+  opacity: 1;
+  transform: translateX(2px);
 }
 
 .product-type {
@@ -1104,6 +1156,26 @@ onMounted(async () => {
 .detail-value.highlight {
   color: var(--accent);
   font-weight: 700;
+}
+
+.product-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(75, 85, 99, 0.2);
+  text-align: center;
+}
+
+.detail-link {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  opacity: 0.8;
+}
+
+.product-card.clickable:hover .detail-link {
+  opacity: 1;
+  color: #60a5fa;
 }
 
 /* 차트 섹션 스타일 */
