@@ -2,7 +2,7 @@
 """
 시그널 동작을 직접 테스트하는 스크립트
 """
-
+#
 import os
 import sys
 import django
