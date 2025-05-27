@@ -505,14 +505,14 @@ def google_callback(request):
                 user = existing_user
                 created = False
             else:
-                # 새 사용자 생성 (소셜 로그인용)
-                user = User.objects.create_user(
+                # 새 사용자 생성 (소셜 로그인용) - 비밀번호 없이 생성
+                user = User.objects.create(
                     username=email,  # 소셜 로그인의 경우 username을 email과 동일하게 설정
                     email=email,
                     first_name=given_name,
                     last_name=family_name,
-                    is_active=True
-                    # Google 로그인 사용자는 비밀번호 불필요 (password 필드는 비워둠)
+                    is_active=True,
+                    password=''  # Google 로그인 사용자는 비밀번호 불필요
                 )
                 created = True
 

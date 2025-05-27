@@ -5,6 +5,7 @@
         <h2 class="title">비밀번호 변경</h2>
         <p class="subtitle">보안을 위해 주기적으로 비밀번호를 변경해주세요</p>
       </div>
+
       
       <form @submit.prevent="handleChangePassword" class="change-password-form">
         <div class="form-group">
@@ -89,12 +90,17 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
 
 const router = useRouter()
 const authStore = useAuthStore()
+
+// Google 로그인 사용자인지 확인 (username이 email과 같으면 Google 사용자)
+const isGoogleUser = computed(() => {
+  return authStore.user && authStore.user.username === authStore.user.email
+})
 
 const formData = reactive({
   old_password: '',
@@ -110,6 +116,12 @@ const handleChangePassword = async () => {
   errorMessage.value = ''
   successMessage.value = ''
   errors.value = {}
+  
+  // Google 로그인 사용자 체크
+  if (isGoogleUser.value) {
+    errorMessage.value = '구글 로그인시 비밀번호 변경이 불가능합니다.'
+    return
+  }
   
   if (formData.new_password !== formData.new_password_confirm) {
     errorMessage.value = '새 비밀번호가 일치하지 않습니다.'
@@ -344,6 +356,8 @@ const goBack = () => {
     transform: rotate(360deg);
   }
 }
+
+
 
 @media (max-width: 640px) {
   .change-password-card {

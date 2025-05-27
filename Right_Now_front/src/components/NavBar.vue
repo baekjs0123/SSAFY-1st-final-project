@@ -84,12 +84,12 @@
                     </svg>
                     프로필
                   </router-link>
-                  <router-link to="/change-password" class="dropdown-item">
+                  <button @click="handlePasswordChange" class="dropdown-item password-change-btn">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
                     </svg>
                     비밀번호 변경
-                  </router-link>
+                  </button>
                   <button @click="handleLogout" class="dropdown-item logout-item">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15" />
@@ -162,12 +162,12 @@
               </svg>
               프로필
             </router-link>
-            <router-link to="/change-password" class="mobile-nav-link" @click="closeMobileMenu">
+            <button @click="handlePasswordChangeMobile" class="mobile-nav-link password-change-mobile-btn">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
-              </svg>
-              비밀번호 변경
-            </router-link>
+                              </svg>
+                비밀번호 변경
+              </button>
             <button @click="handleLogout" class="mobile-nav-link logout-link">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15" />
@@ -183,7 +183,7 @@
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 
@@ -194,6 +194,11 @@ export default {
     const authStore = useAuthStore();
     const isMenuOpen = ref(false);
     const isScrolled = ref(false);
+    
+    // Google 로그인 사용자인지 확인
+    const isGoogleUser = computed(() => {
+      return authStore.user && authStore.user.username === authStore.user.email
+    });
     
     const toggleMobileMenu = () => {
       isMenuOpen.value = !isMenuOpen.value;
@@ -214,6 +219,24 @@ export default {
         router.push('/');
       }
     };
+
+    const handlePasswordChange = () => {
+      if (isGoogleUser.value) {
+        alert('구글 로그인시 비밀번호 변경이 불가능합니다.');
+        return;
+      }
+      router.push('/change-password');
+    };
+
+    const handlePasswordChangeMobile = () => {
+      if (isGoogleUser.value) {
+        alert('구글 로그인시 비밀번호 변경이 불가능합니다.');
+        closeMobileMenu();
+        return;
+      }
+      router.push('/change-password');
+      closeMobileMenu();
+    };
     
     const checkScroll = () => {
       isScrolled.value = window.scrollY > 50;
@@ -232,10 +255,13 @@ export default {
       isMenuOpen,
       isScrolled,
       authStore,
+      isGoogleUser,
       toggleMobileMenu,
       closeMobileMenu,
       goHome,
-      handleLogout
+      handleLogout,
+      handlePasswordChange,
+      handlePasswordChangeMobile
     };
   }
 }
@@ -734,6 +760,26 @@ export default {
 
 .logout-item:hover {
   background: rgba(239, 68, 68, 0.1);
+}
+
+.password-change-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.password-change-mobile-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
 }
 
 /* 모바일 인증 관련 스타일 수정 */

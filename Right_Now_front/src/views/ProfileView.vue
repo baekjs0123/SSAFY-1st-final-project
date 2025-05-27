@@ -154,12 +154,12 @@
       </div>
 
       <div class="action-buttons">
-        <router-link to="/change-password" class="password-btn">
+        <button @click="handlePasswordChange" class="password-btn">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1721.75 8.25z" />
           </svg>
           비밀번호 변경
-        </router-link>
+        </button>
         
         <button @click="handleLogout" class="logout-btn">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -301,6 +301,11 @@ ChartJS.register(
 const router = useRouter()
 const authStore = useAuthStore()
 const user = ref(null)
+
+// Google 로그인 사용자인지 확인
+const isGoogleUser = computed(() => {
+  return authStore.user && authStore.user.username === authStore.user.email
+})
 const subscriptions = ref([])
 const loading = ref(false)
 const chartKey = ref(0)
@@ -343,6 +348,14 @@ const handleLogout = async () => {
     await authStore.logout()
     router.push('/')
   }
+}
+
+const handlePasswordChange = () => {
+  if (isGoogleUser.value) {
+    alert('구글 로그인시 비밀번호 변경이 불가능합니다.')
+    return
+  }
+  router.push('/change-password')
 }
 
 // 은행 목록 조회
@@ -947,6 +960,8 @@ onMounted(async () => {
   width: 20px;
   height: 20px;
 }
+
+
 
 /* 가입한 상품 섹션 스타일 */
 .product-count {

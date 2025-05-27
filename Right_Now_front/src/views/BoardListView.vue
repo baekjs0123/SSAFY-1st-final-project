@@ -83,15 +83,16 @@
       </button>
       
       <div class="page-numbers">
-        <button 
-          v-for="page in Array.from({length: pagination.total_pages}, (_, i) => i + 1)"
-          :key="page"
-          @click="goToPage(page)"
-          :class="['page-btn', { active: page === pagination.current_page }]"
-          v-show="Math.abs(page - pagination.current_page) <= 2 || page === 1 || page === pagination.total_pages"
-        >
-          {{ page }}
-        </button>
+        <template v-for="item in paginationItems" :key="item.key">
+          <button 
+            v-if="item.type === 'page'"
+            @click="goToPage(item.page)"
+            :class="['page-btn', { active: item.page === pagination.current_page }]"
+          >
+            {{ item.page }}
+          </button>
+          <span v-else-if="item.type === 'ellipsis'" class="ellipsis">...</span>
+        </template>
       </div>
       
       <button 
@@ -201,6 +202,48 @@ const loadCategories = async () => {
 const viewBoard = (boardId) => {
   router.push(`/board/${boardId}`)
 }
+
+// 페이지네이션 아이템 계산
+const paginationItems = computed(() => {
+  const items = []
+  const current = pagination.value.current_page
+  const total = pagination.value.total_pages
+  
+  if (total <= 7) {
+    // 총 페이지가 7개 이하면 모든 페이지 표시
+    for (let i = 1; i <= total; i++) {
+      items.push({ type: 'page', page: i, key: `page-${i}` })
+    }
+  } else {
+    // 복잡한 페이지네이션 로직
+    if (current <= 3) {
+      // 현재 페이지가 앞쪽에 있을 때: 1 2 3 4 ... 마지막
+      for (let i = 1; i <= 4; i++) {
+        items.push({ type: 'page', page: i, key: `page-${i}` })
+      }
+      items.push({ type: 'ellipsis', key: 'ellipsis-1' })
+      items.push({ type: 'page', page: total, key: `page-${total}` })
+    } else if (current >= total - 2) {
+      // 현재 페이지가 뒤쪽에 있을 때: 1 ... 마지막-3 마지막-2 마지막-1 마지막
+      items.push({ type: 'page', page: 1, key: 'page-1' })
+      items.push({ type: 'ellipsis', key: 'ellipsis-1' })
+      for (let i = total - 3; i <= total; i++) {
+        items.push({ type: 'page', page: i, key: `page-${i}` })
+      }
+    } else {
+      // 현재 페이지가 중간에 있을 때: 1 ... 현재-1 현재 현재+1 ... 마지막
+      items.push({ type: 'page', page: 1, key: 'page-1' })
+      items.push({ type: 'ellipsis', key: 'ellipsis-1' })
+      for (let i = current - 1; i <= current + 1; i++) {
+        items.push({ type: 'page', page: i, key: `page-${i}` })
+      }
+      items.push({ type: 'ellipsis', key: 'ellipsis-2' })
+      items.push({ type: 'page', page: total, key: `page-${total}` })
+    }
+  }
+  
+  return items
+})
 
 // 날짜 포맷팅 (정확한 생성일시 표시)
 const formatDate = (dateString) => {
@@ -512,6 +555,16 @@ onMounted(() => {
   background: #3498db;
   color: white;
   box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
+}
+
+.ellipsis {
+  padding: 8px 12px;
+  color: #7f8c8d;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
 }
 
 .page-info {

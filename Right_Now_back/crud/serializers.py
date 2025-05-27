@@ -14,9 +14,11 @@ class AuthorSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'display_name']
     
     def get_display_name(self, obj):
-        """표시용 이름 반환"""
-        if obj.last_name and obj.first_name:
-            return f"{obj.last_name}{obj.first_name}"
+        """표시용 이름 반환 - 아이디(username) 사용"""
+        # 구글 로그인 사용자인지 확인 (username이 email과 같으면 구글 사용자)
+        if obj.username == obj.email and '@' in obj.username:
+            # 이메일에서 @ 앞부분만 반환
+            return obj.username.split('@')[0]
         return obj.username
 
 
