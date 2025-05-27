@@ -73,7 +73,27 @@ class CustomUser(AbstractUser):
         
         # 5분 경과 확인
         time_diff = timezone.now() - self.verification_code_created_at
-        return time_diff.total_seconds() <= 300  # 5분 = 300초
+        if time_diff.total_seconds() > 300:  # 5분 = 300초
+            # 만료된 경우 자동으로 정리
+            self.clear_verification_code()
+            return False
+        
+        return True
+    
+    def is_verification_code_expired(self):
+        """인증 코드 만료 여부 확인"""
+        if not self.verification_code_created_at:
+            return True
+        
+        time_diff = timezone.now() - self.verification_code_created_at
+        return time_diff.total_seconds() > 300  # 5분 = 300초
+    
+    def auto_clear_expired_verification(self):
+        """만료된 인증 코드 자동 정리"""
+        if self.is_verification_code_expired():
+            self.clear_verification_code()
+            return True
+        return False
     
     def clear_verification_code(self):
         """인증 코드 초기화"""

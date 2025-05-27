@@ -37,4 +37,10 @@ urlpatterns = [
     # 2단계 인증 관련 URL
     path('verify-email/', views.verify_email_code, name='verify_email_code'),
     path('resend-code/', views.resend_verification_code, name='resend_verification_code'),
+    
+    # 회원탈퇴 관련 URL
+    path('check-subscriptions/', views.check_user_subscriptions, name='check_user_subscriptions'),
+    path('withdrawal/request/', views.request_withdrawal_verification, name='request_withdrawal_verification'),
+    path('withdrawal/verify/', views.verify_withdrawal_code, name='verify_withdrawal_code'),
+    path('check-verification-status/', views.check_verification_status, name='check_verification_status'),
 ] 

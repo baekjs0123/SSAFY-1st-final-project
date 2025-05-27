@@ -15,6 +15,7 @@ import ProfileView from '../views/ProfileView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
 import GoogleCallbackView from '../views/GoogleCallbackView.vue'
 import EmailVerificationView from '../views/EmailVerificationView.vue'
+import WithdrawalView from '../views/WithdrawalView.vue'
 import BoardListView from '../views/BoardListView.vue'
 import BoardDetailView from '../views/BoardDetailView.vue'
 import BoardFormView from '../views/BoardFormView.vue'
@@ -111,6 +112,11 @@ const router = createRouter({
       path: '/email-verification',
       name: 'email-verification',
       component: EmailVerificationView
+    },
+    {
+      path: '/withdrawal',
+      name: 'withdrawal',
+      component: WithdrawalView
     },
     {
       path: '/board',

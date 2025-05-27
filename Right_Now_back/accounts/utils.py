@@ -7,10 +7,32 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def send_verification_email(user, verification_code):
+def send_verification_email(user, verification_code, is_withdrawal=False):
     """이메일 인증 코드 발송"""
     try:
-        subject = '[Right Now] 로그인 인증 코드'
+        if is_withdrawal:
+            subject = '[Right Now] 회원탈퇴 인증 코드'
+            title = '🚨 Right Now 회원탈퇴 인증'
+            purpose = '회원탈퇴를 위한'
+            action = '회원탈퇴 페이지에'
+            warning_text = """
+                        <strong>⚠️ 중요 안내</strong><br>
+                        • 이 코드는 <strong>5분 후</strong> 자동으로 만료됩니다.<br>
+                        • 회원탈퇴 시 모든 데이터가 영구적으로 삭제됩니다.<br>
+                        • 본인이 요청하지 않은 경우, 즉시 비밀번호를 변경해주세요.<br>
+                        • 인증 코드를 타인과 공유하지 마세요.
+            """
+        else:
+            subject = '[Right Now] 로그인 인증 코드'
+            title = '🔐 Right Now 로그인 인증'
+            purpose = 'Right Now에 로그인하기 위한'
+            action = '로그인 페이지에'
+            warning_text = """
+                        <strong>⚠️ 보안 안내</strong><br>
+                        • 이 코드는 <strong>5분 후</strong> 자동으로 만료됩니다.<br>
+                        • 본인이 요청하지 않은 경우, 이 이메일을 무시하고 비밀번호를 변경해주세요.<br>
+                        • 인증 코드를 타인과 공유하지 마세요.
+            """
         
         # HTML 이메일 템플릿
         html_message = f"""
@@ -49,23 +71,20 @@ def send_verification_email(user, verification_code):
         <body>
             <div class="container">
                 <div class="header">
-                    <h1>🔐 Right Now 로그인 인증</h1>
+                    <h1>{title}</h1>
                 </div>
                 <div class="content">
                     <h2>안녕하세요, {user.username}님!</h2>
-                    <p>Right Now에 로그인하기 위한 인증 코드를 보내드립니다.</p>
+                    <p>{purpose} 인증 코드를 보내드립니다.</p>
                     
                     <div class="verification-code">
                         {verification_code}
                     </div>
                     
-                    <p><strong>위 6자리 숫자를 로그인 페이지에 입력해주세요.</strong></p>
+                    <p><strong>위 6자리 숫자를 {action} 입력해주세요.</strong></p>
                     
                     <div class="warning">
-                        <strong>⚠️ 보안 안내</strong><br>
-                        • 이 코드는 <strong>5분 후</strong> 자동으로 만료됩니다.<br>
-                        • 본인이 요청하지 않은 경우, 이 이메일을 무시하고 비밀번호를 변경해주세요.<br>
-                        • 인증 코드를 타인과 공유하지 마세요.
+                        {warning_text}
                     </div>
                     
                     <p>Right Now를 이용해주셔서 감사합니다.</p>
@@ -79,14 +98,15 @@ def send_verification_email(user, verification_code):
         """
         
         # 텍스트 버전
+        action_text = "회원탈퇴" if is_withdrawal else "로그인"
         text_message = f"""
-        Right Now 로그인 인증 코드
+        Right Now {action_text} 인증 코드
         
         안녕하세요, {user.username}님!
         
-        로그인 인증 코드: {verification_code}
+        {action_text} 인증 코드: {verification_code}
         
-        위 6자리 숫자를 로그인 페이지에 입력해주세요.
+        위 6자리 숫자를 {action} 입력해주세요.
         
         주의사항:
         - 이 코드는 5분 후 자동으로 만료됩니다.
