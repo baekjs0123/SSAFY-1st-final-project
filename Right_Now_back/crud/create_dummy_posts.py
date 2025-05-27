@@ -29,7 +29,15 @@ def create_dummy_posts_json():
         return
     
     # 기존 fixture 파일 확인 및 로드
-    output_file = os.path.join(os.path.dirname(__file__), 'crud_fixtures.json')
+    # crud/fixtures 디렉토리 사용
+    fixtures_dir = os.path.join(os.path.dirname(__file__), 'fixtures')
+    output_file = os.path.join(fixtures_dir, 'crud_fixtures.json')
+    
+    # fixtures 디렉토리가 없으면 생성
+    if not os.path.exists(fixtures_dir):
+        os.makedirs(fixtures_dir)
+        print(f"📁 fixtures 디렉토리를 생성했습니다: {fixtures_dir}")
+    
     existing_fixtures = []
     max_board_pk = 0
     max_comment_pk = 0
@@ -307,7 +315,7 @@ def create_dummy_posts_json():
         print(f"  📊 {category_name}: {count}개")
     
     print(f"\n💡 사용법:")
-    print(f"   python manage.py loaddata crud/crud_fixtures.json")
+    print(f"   python manage.py loaddata crud/fixtures/crud_fixtures.json")
 
 if __name__ == '__main__':
     create_dummy_posts_json() 
