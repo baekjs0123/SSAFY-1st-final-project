@@ -134,6 +134,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { boardApi, commentApi } from '@/data/boardApi'
 import CommentItem from '@/components/CommentItem.vue'
+import { showSuccess, showError } from '@/components/NotificationSystem.vue'
+import { showConfirm } from '@/components/ConfirmDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -197,15 +199,16 @@ const editBoard = () => {
 
 // 게시글 삭제
 const deleteBoard = async () => {
-  if (!confirm('정말로 이 게시글을 삭제하시겠습니까?')) return
+  const result = await showConfirm('정말로 이 게시글을 삭제하시겠습니까?')
+  if (!result) return
   
   try {
     await boardApi.deleteBoard(board.value.id)
-    alert('게시글이 삭제되었습니다.')
+    showSuccess('게시글이 삭제되었습니다.')
     router.push('/board')
   } catch (err) {
     console.error('게시글 삭제 실패:', err)
-    alert('게시글 삭제 중 오류가 발생했습니다.')
+    showError('게시글 삭제 중 오류가 발생했습니다.')
   }
 }
 
@@ -226,7 +229,7 @@ const submitComment = async () => {
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신
   } catch (err) {
     console.error('댓글 작성 실패:', err)
-    alert(`댓글 작성 중 오류가 발생했습니다: ${err.response?.data?.detail || err.message}`)
+    showError(`댓글 작성 중 오류가 발생했습니다: ${err.response?.data?.detail || err.message}`)
   }
 }
 
@@ -237,7 +240,7 @@ const handleReply = async (commentId, content) => {
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신
   } catch (err) {
     console.error('답글 작성 실패:', err)
-    alert('답글 작성 중 오류가 발생했습니다.')
+    showError('답글 작성 중 오류가 발생했습니다.')
   }
 }
 
@@ -248,20 +251,21 @@ const handleEditComment = async (commentId, content) => {
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신
   } catch (err) {
     console.error('댓글 수정 실패:', err)
-    alert('댓글 수정 중 오류가 발생했습니다.')
+    showError('댓글 수정 중 오류가 발생했습니다.')
   }
 }
 
 // 댓글 삭제
 const handleDeleteComment = async (commentId) => {
-  if (!confirm('정말로 이 댓글을 삭제하시겠습니까?')) return
+  const result = await showConfirm('정말로 이 댓글을 삭제하시겠습니까?')
+  if (!result) return
   
   try {
     await commentApi.deleteComment(commentId)
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신
   } catch (err) {
     console.error('댓글 삭제 실패:', err)
-    alert('댓글 삭제 중 오류가 발생했습니다.')
+    showError('댓글 삭제 중 오류가 발생했습니다.')
   }
 }
 
@@ -281,7 +285,7 @@ const handleLike = async (likeType) => {
     
   } catch (err) {
     console.error('좋아요/싫어요 처리 실패:', err)
-    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+    showError('좋아요/싫어요 처리 중 오류가 발생했습니다.')
   } finally {
     likeLoading.value = false
   }

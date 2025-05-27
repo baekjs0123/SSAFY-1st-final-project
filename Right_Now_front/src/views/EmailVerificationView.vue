@@ -224,7 +224,7 @@ const handleVerification = async () => {
       authStore.user = response.data.user
       
       // 성공 메시지
-      alert(response.data.message)
+      this.$showSuccess(response.data.message)
       
       // 메인 페이지로 이동
       router.push('/')
@@ -258,7 +258,7 @@ const handleResendCode = async () => {
     if (timer) clearInterval(timer)
     startTimer()
     
-    alert(response.data.message)
+    this.$showSuccess(response.data.message)
   } catch (error) {
     console.error('재발송 오류:', error)
     errorMessage.value = error.response?.data?.error || '인증 코드 재발송에 실패했습니다.'

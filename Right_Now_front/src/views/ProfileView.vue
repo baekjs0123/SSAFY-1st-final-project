@@ -156,7 +156,7 @@
       <div class="action-buttons">
         <router-link to="/change-password" class="password-btn">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1721.75 8.25z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25z" />
           </svg>
           비밀번호 변경
         </router-link>
@@ -278,6 +278,8 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
 import axios from 'axios'
+import { showError, showWarning, showSuccess } from '@/components/NotificationSystem.vue'
+import { showConfirm } from '@/components/ConfirmDialog.vue'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -339,10 +341,8 @@ const formatCurrency = (amount) => {
 }
 
 const handleLogout = async () => {
-  if (confirm('로그아웃 하시겠습니까?')) {
-    await authStore.logout()
-    router.push('/')
-  }
+  await authStore.logout()
+  router.push('/')
 }
 
 // 은행 목록 조회
@@ -544,7 +544,7 @@ const handleAmountInput = (event) => {
     if (numValue > 9999999999999999) {
       editValue.value = '9999999999999999'
       event.target.value = formatNumber('9999999999999999')
-      alert('9999조9999억9999만9999원을 초과할 수 없습니다.')
+      showWarning('9999조9999억9999만9999원을 초과할 수 없습니다.')
     } else {
       editValue.value = cleanValue
     }
@@ -566,25 +566,25 @@ const closeModal = () => {
 // 수정 저장
 const saveEdit = async () => {
   if (modalType.value === 'age' && (editValue.value === '' || editValue.value === null || editValue.value === undefined)) {
-    alert('나이를 입력해주세요.')
+    showWarning('나이를 입력해주세요.')
     return
   }
 
   if (modalType.value === 'age' && editValue.value !== '' && editValue.value !== null && editValue.value !== undefined) {
     const age = parseInt(editValue.value)
     if (age < 0 || age > 200) {
-      alert('나이는 0세 이상 200세 이하여야 합니다.')
+      showWarning('나이는 0세 이상 200세 이하여야 합니다.')
       return
     }
   }
 
   if ((modalType.value === 'current_assets' || modalType.value === 'salary') && !editValue.value) {
-    alert('금액을 입력해주세요.')
+    showWarning('금액을 입력해주세요.')
     return
   }
 
   if (modalType.value === 'savings_type' && !selectedSavingsType.value) {
-    alert('저축성향을 선택해주세요.')
+    showWarning('저축성향을 선택해주세요.')
     return
   }
 
@@ -623,7 +623,7 @@ const saveEdit = async () => {
     })
 
     if (response.status === 200) {
-      alert(response.data.message)
+      showSuccess(response.data.message)
       // 프로필 정보 다시 로드
       const result = await authStore.fetchUserProfile()
       if (result.success) {
@@ -639,9 +639,9 @@ const saveEdit = async () => {
   } catch (error) {
     console.error('수정 오류:', error)
     if (error.response?.data?.error) {
-      alert(error.response.data.error)
+      showError(error.response.data.error)
     } else {
-      alert('수정 중 오류가 발생했습니다.')
+      showError('수정 중 오류가 발생했습니다.')
     }
   }
 }
@@ -743,7 +743,7 @@ const adjustValue = (increment) => {
   // 9999조9999억9999만9999원 이상이면 제한
   if (newValue > 9999999999999999) {
     newValue = 9999999999999999
-    alert('9999조9999억9999만9999원을 초과할 수 없습니다.')
+    showWarning('9999조9999억9999만9999원을 초과할 수 없습니다.')
   }
   
   editValue.value = newValue.toString()

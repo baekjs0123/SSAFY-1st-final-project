@@ -151,7 +151,7 @@ const checkIfChannelSaved = async () => {
 
 const saveChannel = async () => {
   if (!youtubeStore.isAuthenticated()) {
-    alert('로그인이 필요한 기능입니다.')
+    this.$showWarning('로그인이 필요한 기능입니다.')
     return
   }
 
@@ -183,7 +183,7 @@ const saveChannel = async () => {
 
 const removeChannel = async () => {
   if (!youtubeStore.isAuthenticated()) {
-    alert('로그인이 필요한 기능입니다.')
+    this.$showWarning('로그인이 필요한 기능입니다.')
     return
   }
 
