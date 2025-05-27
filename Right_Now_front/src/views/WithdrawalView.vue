@@ -530,6 +530,7 @@ export default {
 
 .subscription-warning {
   text-align: center;
+  color : black;
 }
 
 .subscription-warning h3 {
