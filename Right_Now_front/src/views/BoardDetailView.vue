@@ -134,8 +134,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { boardApi, commentApi } from '@/data/boardApi'
 import CommentItem from '@/components/CommentItem.vue'
-import { showSuccess, showError } from '@/components/NotificationSystem.vue'
-import { showConfirm } from '@/components/ConfirmDialog.vue'
+import { showSuccess, showError } from '@/utils/notifications'
 
 const router = useRouter()
 const route = useRoute()
@@ -199,9 +198,6 @@ const editBoard = () => {
 
 // 게시글 삭제
 const deleteBoard = async () => {
-  const result = await showConfirm('정말로 이 게시글을 삭제하시겠습니까?')
-  if (!result) return
-  
   try {
     await boardApi.deleteBoard(board.value.id)
     showSuccess('게시글이 삭제되었습니다.')
@@ -257,9 +253,6 @@ const handleEditComment = async (commentId, content) => {
 
 // 댓글 삭제
 const handleDeleteComment = async (commentId) => {
-  const result = await showConfirm('정말로 이 댓글을 삭제하시겠습니까?')
-  if (!result) return
-  
   try {
     await commentApi.deleteComment(commentId)
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신

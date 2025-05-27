@@ -216,6 +216,7 @@
 <script>
 import { useFinanceStore } from '@/stores/financeStore';
 import { useAuthStore } from '@/stores/authStore';
+import { showSuccess, showError } from '@/utils/notifications';
 import axios from 'axios';
 
 export default {
@@ -414,11 +415,11 @@ export default {
           }
         );
         
-        this.$showSuccess(response.data.message);
+        showSuccess(response.data.message);
         this.isSubscribed = true;
         this.selectedTerm = null;
       } catch (error) {
-        this.$showError(error.response?.data?.error || '가입 중 오류가 발생했습니다.');
+        showError(error.response?.data?.error || '가입 중 오류가 발생했습니다.');
       } finally {
         this.subscribing = false;
       }
@@ -607,7 +608,7 @@ export default {
             console.log('🔸 3단계: API 호출 성공!');
             
             // 성공 메시지 표시
-            this.$showSuccess(response.data.message || '가입이 취소되었습니다.');
+            showSuccess(response.data.message || '가입이 취소되었습니다.');
             
             // UI 즉시 업데이트
             const prevStatus = this.isSubscribed;
@@ -644,7 +645,7 @@ export default {
               errorMessage = error.response.data.message;
             }
             
-            this.$showError(errorMessage);
+            showError(errorMessage);
           } finally {
             // interceptor 정리
             axios.interceptors.request.eject(requestInterceptor);
@@ -655,7 +656,7 @@ export default {
           }
       } catch (error) {
         console.error('가입 취소 처리 중 오류:', error);
-        this.$showError('가입 취소 처리 중 오류가 발생했습니다.');
+        showError('가입 취소 처리 중 오류가 발생했습니다.');
       }
     }
   }

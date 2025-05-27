@@ -80,6 +80,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useYoutubeStore } from '../stores/youtubeStore'
+import { showWarning } from '@/utils/notifications'
 
 const route = useRoute()
 const router = useRouter()
@@ -151,7 +152,7 @@ const checkIfChannelSaved = async () => {
 
 const saveChannel = async () => {
   if (!youtubeStore.isAuthenticated()) {
-    this.$showWarning('로그인이 필요한 기능입니다.')
+    showWarning('로그인이 필요한 기능입니다.')
     return
   }
 
@@ -183,7 +184,7 @@ const saveChannel = async () => {
 
 const removeChannel = async () => {
   if (!youtubeStore.isAuthenticated()) {
-    this.$showWarning('로그인이 필요한 기능입니다.')
+    showWarning('로그인이 필요한 기능입니다.')
     return
   }
 

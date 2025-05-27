@@ -40,6 +40,9 @@ export const showInfoMessage = (message) => {
   return showInfo(message)
 }
 
+// 직접 export (기존 코드와의 호환성을 위해)
+export { showSuccess, showError, showWarning, showInfo }
+
 // 기존 alert(), confirm() 함수를 오버라이드
 if (typeof window !== 'undefined') {
   // 원본 함수들을 백업
