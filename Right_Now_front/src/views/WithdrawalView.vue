@@ -158,6 +158,21 @@
         {{ successMessage }}
       </div>
     </div>
+
+    <!-- 회원탈퇴 완료 모달 -->
+    <div v-if="showSuccessModal" class="modal-overlay" @click="closeModal">
+      <div class="modal-content" @click.stop>
+        <div class="modal-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="success-icon">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h3 class="modal-title">회원탈퇴 완료</h3>
+        <p class="modal-message">회원 탈퇴가 완료되었습니다</p>
+        <p class="modal-sub-message">그동안 이용해 주셔서 감사합니다</p>
+        <button @click="closeModal" class="modal-btn">확인</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -178,6 +193,7 @@ export default {
     const errorMessage = ref('')
     const successMessage = ref('')
     const hasError = ref(false)
+    const showSuccessModal = ref(false)
     
     // 가입 상품 관련
     const hasSubscriptions = ref(false)
@@ -202,6 +218,12 @@ export default {
     // 뒤로가기
     const goBack = () => {
       router.push('/profile')
+    }
+
+    // 모달 닫기 및 홈페이지로 이동
+    const closeModal = () => {
+      showSuccessModal.value = false
+      router.push('/')
     }
 
     // 가입 상품 확인
@@ -281,13 +303,11 @@ export default {
 
         successMessage.value = response.data.message
         
+        // 모달 표시
+        showSuccessModal.value = true
+        
         // 로그아웃 처리
         authStore.logout()
-        
-        // 3초 후 홈페이지로 이동
-        setTimeout(() => {
-          router.push('/')
-        }, 3000)
 
       } catch (error) {
         console.error('회원탈퇴 실패:', error)
@@ -423,6 +443,7 @@ export default {
       errorMessage,
       successMessage,
       hasError,
+      showSuccessModal,
       hasSubscriptions,
       subscriptions,
       subscriptionMessage,
@@ -432,6 +453,7 @@ export default {
       timeLeft,
       isCodeComplete,
       goBack,
+      closeModal,
       checkSubscriptions,
       requestVerification,
       verifyCode,
@@ -876,6 +898,90 @@ export default {
   100% { transform: rotate(360deg); }
 }
 
+/* 모달 스타일 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(5px);
+}
+
+.modal-content {
+  background: white;
+  border-radius: 20px;
+  padding: 40px;
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-icon {
+  margin-bottom: 20px;
+}
+
+.success-icon {
+  width: 80px;
+  height: 80px;
+  color: #10b981;
+  margin: 0 auto;
+}
+
+.modal-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 15px;
+}
+
+.modal-message {
+  font-size: 1.2rem;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.modal-sub-message {
+  font-size: 1rem;
+  color: #999;
+  margin-bottom: 30px;
+}
+
+.modal-btn {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 25px;
+  padding: 12px 40px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.modal-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+}
+
 /* 반응형 디자인 */
 @media (max-width: 768px) {
   .withdrawal-card {
@@ -909,6 +1015,20 @@ export default {
     width: 40px;
     height: 40px;
     font-size: 1.2rem;
+  }
+
+  .modal-content {
+    padding: 30px 20px;
+    max-width: 350px;
+  }
+
+  .modal-title {
+    font-size: 1.5rem;
+  }
+
+  .success-icon {
+    width: 60px;
+    height: 60px;
   }
 }
 </style>
