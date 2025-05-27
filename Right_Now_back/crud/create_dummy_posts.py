@@ -20,13 +20,39 @@ from crud.models import Board, Comment
 from accounts.models import CustomUser
 
 def create_dummy_posts_json():
-    """더미 게시글을 JSON fixture로 생성"""
+    """더미 게시글을 JSON fixture로 생성 (기존 파일에 추가)"""
     
     # 사용자 목록 가져오기
     users = list(CustomUser.objects.all())
     if not users:
         print("❌ 사용자가 없습니다. 먼저 사용자를 생성해주세요.")
         return
+    
+    # 기존 fixture 파일 확인 및 로드
+    output_file = os.path.join(os.path.dirname(__file__), 'crud_fixtures.json')
+    existing_fixtures = []
+    max_board_pk = 0
+    max_comment_pk = 0
+    
+    if os.path.exists(output_file):
+        try:
+            with open(output_file, 'r', encoding='utf-8') as f:
+                existing_fixtures = json.load(f)
+            
+            # 기존 데이터에서 최대 PK 찾기
+            for fixture in existing_fixtures:
+                if fixture['model'] == 'crud.board':
+                    max_board_pk = max(max_board_pk, fixture['pk'])
+                elif fixture['model'] == 'crud.comment':
+                    max_comment_pk = max(max_comment_pk, fixture['pk'])
+            
+            print(f"📁 기존 fixture 파일 발견: {len(existing_fixtures)}개 항목")
+            print(f"📊 기존 최대 Board PK: {max_board_pk}, Comment PK: {max_comment_pk}")
+        except Exception as e:
+            print(f"⚠️ 기존 파일 읽기 실패: {e}")
+            existing_fixtures = []
+    else:
+        print("📁 새로운 fixture 파일을 생성합니다.")
     
     print(f"📝 {len(users)}명의 사용자로 더미 데이터 JSON 생성 시작...")
     
@@ -178,10 +204,10 @@ def create_dummy_posts_json():
         }
     }
     
-    # JSON fixture 데이터 생성
-    fixtures = []
-    board_pk = 1
-    comment_pk = 1
+    # JSON fixture 데이터 생성 (기존 데이터에 추가)
+    fixtures = existing_fixtures.copy()  # 기존 데이터 복사
+    board_pk = max_board_pk + 1  # 기존 최대값 다음부터 시작
+    comment_pk = max_comment_pk + 1
     
     # 각 카테고리별로 15개씩 게시글 생성
     total_created = 0
@@ -255,17 +281,28 @@ def create_dummy_posts_json():
             print(f"  ✅ {data['titles'][i][:30]}... (댓글 {comment_count}개)")
     
     # JSON 파일로 저장
-    output_file = os.path.join(os.path.dirname(__file__), 'crud_fixtures.json')
     with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(fixtures, f, ensure_ascii=False, indent=2)
     
-    print(f"\n🎉 총 {total_created}개의 게시글이 JSON으로 생성되었습니다!")
+    print(f"\n🎉 총 {total_created}개의 게시글이 추가되었습니다!")
     print(f"📁 파일 위치: {output_file}")
-    print(f"📊 총 fixture 개수: {len(fixtures)}개 (게시글 + 댓글)")
+    print(f"📊 전체 fixture 개수: {len(fixtures)}개 (기존 + 새로 추가)")
+    print(f"📊 기존 데이터: {len(existing_fixtures)}개")
+    print(f"📊 새로 추가된 데이터: {len(fixtures) - len(existing_fixtures)}개")
     
-    # 생성된 게시글 통계
+    # 새로 생성된 게시글 통계
+    new_boards = [f for f in fixtures[len(existing_fixtures):] if f['model'] == 'crud.board']
+    print(f"\n📈 새로 추가된 게시글 통계:")
     for category, _ in dummy_data.items():
-        count = sum(1 for fixture in fixtures if fixture['model'] == 'crud.board' and fixture['fields']['category'] == category)
+        count = sum(1 for fixture in new_boards if fixture['fields']['category'] == category)
+        category_name = dict(Board.CATEGORY_CHOICES)[category]
+        print(f"  📊 {category_name}: {count}개")
+    
+    # 전체 게시글 통계
+    all_boards = [f for f in fixtures if f['model'] == 'crud.board']
+    print(f"\n📊 전체 게시글 통계:")
+    for category, _ in dummy_data.items():
+        count = sum(1 for fixture in all_boards if fixture['fields']['category'] == category)
         category_name = dict(Board.CATEGORY_CHOICES)[category]
         print(f"  📊 {category_name}: {count}개")
     
