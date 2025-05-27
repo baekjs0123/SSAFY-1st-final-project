@@ -252,9 +252,16 @@ def logout(request):
 @permission_classes([IsAuthenticated])
 def change_password(request):
     """비밀번호 변경"""
+    user = request.user
+    
+    # Google 로그인 사용자인지 확인 (username이 email과 같으면 Google 로그인 사용자)
+    if user.username == user.email:
+        return Response({
+            'error': '구글 로그인시 비밀번호 변경이 불가능합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
     serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
     if serializer.is_valid():
-        user = request.user
         user.set_password(serializer.validated_data['new_password'])
         user.save()
         return Response({
@@ -504,8 +511,8 @@ def google_callback(request):
                     email=email,
                     first_name=given_name,
                     last_name=family_name,
-                    is_active=True,
-                    password=User.objects.make_random_password()  # 랜덤 비밀번호 설정
+                    is_active=True
+                    # Google 로그인 사용자는 비밀번호 불필요 (password 필드는 비워둠)
                 )
                 created = True
 
