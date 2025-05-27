@@ -19,9 +19,10 @@
                 v-model="formData.username"
                 type="text"
                 required
-                placeholder="아이디를 입력하세요"
+                placeholder="아이디를 입력하세요 (@ 기호 사용 불가)"
                 :disabled="authStore.isLoading"
-                @input="resetUsernameCheck"
+                @input="handleUsernameInput"
+                @keypress="preventAtSymbol"
               />
             </div>
             <button 
@@ -234,6 +235,12 @@ const handleRegister = async () => {
     return
   }
 
+  // 아이디 @ 기호 검증
+  if (formData.username.includes('@')) {
+    errorMessage.value = '아이디에는 @ 기호를 사용할 수 없습니다.'
+    return
+  }
+
   // 중복 체크 확인
   if (usernameCheckResult.value !== true) {
     errorMessage.value = '아이디 중복 확인을 완료해주세요.'
@@ -292,6 +299,13 @@ const handleGoogleLogin = async () => {
 const checkUsernameDuplicate = async () => {
   if (!formData.username) return
   
+  // @ 기호 포함 여부 체크
+  if (formData.username.includes('@')) {
+    usernameCheckResult.value = false
+    usernameCheckMessage.value = '아이디에는 @ 기호를 사용할 수 없습니다.'
+    return
+  }
+  
   isCheckingUsername.value = true
   usernameCheckMessage.value = ''
   
@@ -337,6 +351,47 @@ const checkEmailDuplicate = async () => {
     emailCheckMessage.value = error.response?.data?.error || '중복 확인 중 오류가 발생했습니다.'
   } finally {
     isCheckingEmail.value = false
+  }
+}
+
+// @ 기호 입력 방지
+const preventAtSymbol = (event) => {
+  if (event.key === '@') {
+    event.preventDefault()
+    // 사용자에게 알림 메시지 표시
+    usernameCheckMessage.value = '아이디에는 @ 기호를 사용할 수 없습니다.'
+    usernameCheckResult.value = false
+    
+    // 3초 후 메시지 제거
+    setTimeout(() => {
+      if (usernameCheckMessage.value === '아이디에는 @ 기호를 사용할 수 없습니다.') {
+        usernameCheckMessage.value = ''
+        usernameCheckResult.value = null
+      }
+    }, 3000)
+  }
+}
+
+// 아이디 입력 처리 (붙여넣기로 @ 기호가 들어오는 경우도 처리)
+const handleUsernameInput = (event) => {
+  const value = event.target.value
+  
+  // @ 기호가 포함된 경우 제거
+  if (value.includes('@')) {
+    formData.username = value.replace(/@/g, '')
+    usernameCheckMessage.value = '아이디에는 @ 기호를 사용할 수 없습니다.'
+    usernameCheckResult.value = false
+    
+    // 3초 후 메시지 제거
+    setTimeout(() => {
+      if (usernameCheckMessage.value === '아이디에는 @ 기호를 사용할 수 없습니다.') {
+        usernameCheckMessage.value = ''
+        usernameCheckResult.value = null
+      }
+    }, 3000)
+  } else {
+    // 정상적인 입력인 경우 중복 체크 상태 초기화
+    resetUsernameCheck()
   }
 }
 

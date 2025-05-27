@@ -33,6 +33,12 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("나이는 0세 이상 200세 이하여야 합니다.")
         return value
 
+    def validate_username(self, value):
+        """username 필드 검증"""
+        if '@' in value:
+            raise serializers.ValidationError("아이디에는 '@' 기호를 사용할 수 없습니다.")
+        return value
+
     def validate(self, attrs):
         if 'password_confirm' in attrs and attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")

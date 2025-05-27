@@ -252,9 +252,31 @@ def logout(request):
 @permission_classes([IsAuthenticated])
 def change_password(request):
     """비밀번호 변경"""
+    user = request.user
+    
+    # 구글 로그인 사용자인지 확인 (username이 email과 동일하거나 email 앞부분인 경우)
+    is_google_user = False
+    if user.email:
+        if user.email.endswith('@gmail.com'):
+            expected_username = user.email.replace('@gmail.com', '')
+        else:
+            expected_username = user.email.split('@')[0]
+        
+        # 소셜 로그인으로 생성된 계정인지 확인
+        is_google_user = (
+            user.username == user.email or  # 이전 방식 (이메일 전체)
+            user.username == expected_username or    # 새 방식 (이메일 앞부분)
+            user.username.startswith(expected_username)  # 중복 처리된 경우
+        )
+    
+    # 구글 로그인 사용자의 경우 비밀번호 변경 제한
+    if is_google_user:
+        return Response({
+            'error': '구글로 로그인하여 비밀번호 변경이 불가능합니다.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
     serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
     if serializer.is_valid():
-        user = request.user
         user.set_password(serializer.validated_data['new_password'])
         user.save()
         return Response({
