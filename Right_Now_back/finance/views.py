@@ -897,6 +897,246 @@ def check_subscription_status(request, product_type, product_code):
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+def get_smart_product_recommendations(user_profile_info, user_chat_info, preferred_product_type=None, user=None):
+    """
+    추천 로직 매트릭스에 맞춘 스마트 상품 추천 함수
+    
+    매트릭스:
+    - 안정적 성향: 예금 상품 위주(70%), 높은 기본 금리
+    - 중립적 성향: 예금+적금 균형(50%), 중간 수익률  
+    - 공격적 성향: 적금 상품 위주(80%), 우대조건 활용
+    - 고소득자: 우대조건이 좋은 상품, 특별 혜택
+    - 저소득자: 가입조건이 관대한 상품, 낮은 최소금액
+    """
+    
+    # 사용자 정보 통합 (프로필 정보 우선)
+    final_salary = user_profile_info.get('salary') or user_chat_info.get('salary', '미확인')
+    final_investment_type = user_chat_info.get('investment_type', '미확인')
+    final_main_bank = user_profile_info.get('main_bank', '미확인')
+    
+    # 소득 수준 판단 (연 5000만원 이상을 고소득자로 분류)
+    is_high_income = False
+    if isinstance(final_salary, (int, float)) and final_salary >= 50000000:
+        is_high_income = True
+    elif isinstance(final_salary, str) and ('억' in final_salary or 
+         (final_salary.replace(',', '').replace('만원', '').replace('원', '').isdigit() and 
+          int(final_salary.replace(',', '').replace('만원', '').replace('원', '')) * (10000 if '만원' in final_salary else 1) >= 50000000)):
+        is_high_income = True
+
+    # 투자 성향별 상품 타입 결정
+    recommended_products = []
+    deposit_ratio = 0.5  # 기본값
+    saving_ratio = 0.5
+    
+    if final_investment_type == '안정적':
+        deposit_ratio = 0.7
+        saving_ratio = 0.3
+    elif final_investment_type == '공격적':
+        deposit_ratio = 0.2
+        saving_ratio = 0.8
+    # 중립적이거나 미확인인 경우 기본값 유지
+    
+    # 주거래 은행 상품 우선 추천 준비
+    main_bank_products = {'deposits': [], 'savings': []}
+    other_bank_products = {'deposits': [], 'savings': []}
+    
+    # 예금 상품 조회 및 분류
+    deposit_query = DepositProducts.objects.select_related().prefetch_related('depositoptions_set')
+    
+    # 고소득자는 우대조건이 좋은 상품, 저소득자는 가입조건이 관대한 상품
+    if is_high_income:
+        # 우대조건이 있는 상품 우선 (spcl_cnd가 빈 문자열이 아닌 것)
+        deposit_query = deposit_query.exclude(spcl_cnd__in=['', 'NULL', '우대조건 없음']).order_by('-id')
+    else:
+        # 가입 제한이 적은 상품 우선 (join_deny=1: 제한없음)
+        deposit_query = deposit_query.filter(join_deny=1).order_by('-id')
+    
+    deposits = deposit_query[:20]
+    
+    # 적금 상품 조회 및 분류  
+    saving_query = SavingProducts.objects.select_related().prefetch_related('savingoptions_set')
+    
+    if is_high_income:
+        saving_query = saving_query.exclude(spcl_cnd__in=['', 'NULL', '우대조건 없음']).order_by('-id')
+    else:
+        saving_query = saving_query.filter(join_deny=1).order_by('-id')
+    
+    savings = saving_query[:20]
+    
+    # 주거래 은행별로 상품 분류
+    for product in deposits:
+        product_info = {
+            'type': 'deposit',
+            'product': product,
+            'best_option': product.depositoptions_set.order_by('-intr_rate2').first(),
+            'code': product.fin_prdt_cd,
+            'name': product.fin_prdt_nm,
+            'bank': product.kor_co_nm,
+            'join_member': product.join_member,
+            'join_way': product.join_way,
+            'spcl_cnd': product.spcl_cnd
+        }
+        
+        if final_main_bank != '미확인' and final_main_bank in product.kor_co_nm:
+            main_bank_products['deposits'].append(product_info)
+        else:
+            other_bank_products['deposits'].append(product_info)
+    
+    for product in savings:
+        product_info = {
+            'type': 'saving',
+            'product': product,
+            'best_option': product.savingoptions_set.order_by('-intr_rate2').first(),
+            'code': product.fin_prdt_cd,
+            'name': product.fin_prdt_nm,
+            'bank': product.kor_co_nm,
+            'join_member': product.join_member,
+            'join_way': product.join_way,
+            'spcl_cnd': product.spcl_cnd
+        }
+        
+        if final_main_bank != '미확인' and final_main_bank in product.kor_co_nm:
+            main_bank_products['savings'].append(product_info)
+        else:
+            other_bank_products['savings'].append(product_info)
+    
+    # 상품 타입별 추천 로직
+    if preferred_product_type == 'deposit':
+        # 예금만 추천
+        deposit_count = 5
+        saving_count = 0
+    elif preferred_product_type == 'saving':
+        # 적금만 추천
+        deposit_count = 0
+        saving_count = 5
+    else:
+        # 투자 성향에 따른 비율로 추천
+        total_count = 5
+        deposit_count = int(total_count * deposit_ratio)
+        saving_count = total_count - deposit_count
+    
+    # 사용자가 이미 가입한 상품 확인 (로그인한 경우만)
+    user_subscribed_products = set()
+    if user and user.is_authenticated:
+        subscriptions = UserSubscription.objects.filter(user=user)
+        user_subscribed_products = {sub.product_code for sub in subscriptions}
+    
+    # 가입하지 않은 상품만 필터링하는 함수
+    def filter_unsubscribed_products(products_list):
+        return [p for p in products_list if p['code'] not in user_subscribed_products]
+    
+    # 주거래 은행 상품 최소 1개 보장
+    final_recommendations = []
+    
+    if final_main_bank != '미확인':
+        # 주거래 은행 상품 1개 이상 추천 (가입하지 않은 상품만)
+        if deposit_count > 0 and main_bank_products['deposits']:
+            # 금리 높은 순으로 정렬하여 최고 상품 선택
+            available_deposits = filter_unsubscribed_products(main_bank_products['deposits'])
+            if available_deposits:
+                main_bank_deposits = sorted(available_deposits, 
+                                          key=lambda x: x['best_option'].intr_rate2 if x['best_option'] else 0, 
+                                          reverse=True)
+                final_recommendations.append(main_bank_deposits[0])
+                deposit_count -= 1
+        elif saving_count > 0 and main_bank_products['savings']:
+            available_savings = filter_unsubscribed_products(main_bank_products['savings'])
+            if available_savings:
+                main_bank_savings = sorted(available_savings,
+                                         key=lambda x: x['best_option'].intr_rate2 if x['best_option'] else 0,
+                                         reverse=True)
+                final_recommendations.append(main_bank_savings[0])
+                saving_count -= 1
+    
+    # 나머지 상품들을 다른 은행에서 추천
+    # 안정적 성향은 기본 금리 우선, 공격적 성향은 우대 금리 우선
+    def sort_key(x):
+        if not x['best_option']:
+            return 0
+        if final_investment_type == '안정적':
+            return x['best_option'].intr_rate  # 기본 금리 우선
+        else:
+            return x['best_option'].intr_rate2  # 우대 금리 우선
+    
+    # 예금 상품 추가 (가입하지 않은 상품만)
+    all_deposits = other_bank_products['deposits'] + [p for p in main_bank_products['deposits'] if p not in final_recommendations]
+    available_deposits = filter_unsubscribed_products(all_deposits)
+    sorted_deposits = sorted(available_deposits, key=sort_key, reverse=True)
+    
+    for i in range(min(deposit_count, len(sorted_deposits))):
+        final_recommendations.append(sorted_deposits[i])
+    
+    # 적금 상품 추가 (가입하지 않은 상품만)
+    all_savings = other_bank_products['savings'] + [p for p in main_bank_products['savings'] if p not in final_recommendations]
+    available_savings = filter_unsubscribed_products(all_savings)
+    sorted_savings = sorted(available_savings, key=sort_key, reverse=True)
+    
+    for i in range(min(saving_count, len(sorted_savings))):
+        final_recommendations.append(sorted_savings[i])
+    
+    # 추천할 상품이 부족한 경우 추가 상품 확보
+    target_count = 5
+    if len(final_recommendations) < target_count:
+        # 모든 상품에서 가입하지 않은 상품들을 추가로 찾기
+        all_products = (other_bank_products['deposits'] + other_bank_products['savings'] + 
+                       main_bank_products['deposits'] + main_bank_products['savings'])
+        remaining_products = filter_unsubscribed_products([p for p in all_products if p not in final_recommendations])
+        remaining_sorted = sorted(remaining_products, key=sort_key, reverse=True)
+        
+        # 부족한 만큼 추가
+        needed = target_count - len(final_recommendations)
+        for i in range(min(needed, len(remaining_sorted))):
+            final_recommendations.append(remaining_sorted[i])
+    
+    # 상품 정보 텍스트 생성
+    products_info = []
+    actual_deposits = []
+    actual_savings = []
+    subscribed_products_info = []
+    
+    # 가입된 상품들 정보 수집
+    if user_subscribed_products:
+        for product_code in user_subscribed_products:
+            try:
+                # 예금 상품에서 찾기
+                try:
+                    subscribed_deposit = DepositProducts.objects.get(fin_prdt_cd=product_code)
+                    subscribed_products_info.append(f"이미 가입: {subscribed_deposit.fin_prdt_nm} ({subscribed_deposit.kor_co_nm})")
+                except DepositProducts.DoesNotExist:
+                    pass
+                
+                # 적금 상품에서 찾기
+                try:
+                    subscribed_saving = SavingProducts.objects.get(fin_prdt_cd=product_code)
+                    subscribed_products_info.append(f"이미 가입: {subscribed_saving.fin_prdt_nm} ({subscribed_saving.kor_co_nm})")
+                except SavingProducts.DoesNotExist:
+                    pass
+            except:
+                continue
+    
+    for rec in final_recommendations:
+        if rec['best_option']:
+            rate_info = f"{rec['best_option'].save_trm}개월 {rec['best_option'].intr_rate}~{rec['best_option'].intr_rate2}%"
+        else:
+            rate_info = "금리 정보 없음"
+        
+        product_text = f"""
+        {'예금상품' if rec['type'] == 'deposit' else '적금상품'}: {rec['name']} ({rec['bank']})
+        가입대상: {rec['join_member']}
+        가입방법: {rec['join_way']}
+        우대조건: {rec['spcl_cnd']}
+        금리옵션: {rate_info}
+        """
+        products_info.append(product_text)
+        
+        if rec['type'] == 'deposit':
+            actual_deposits.append(rec['product'])
+        else:
+            actual_savings.append(rec['product'])
+    
+    return products_info, actual_deposits, actual_savings, subscribed_products_info
+
+
 @api_view(['POST'])
 def chatbot_recommend_products(request):
     """
@@ -932,6 +1172,7 @@ def chatbot_recommend_products(request):
             print(f"  - 연봉: {current_user.salary}")
             print(f"  - 나이: {current_user.age}")
             print(f"  - 저축성향: {current_user.savings_type}")
+            print(f"  - 주거래은행: {current_user.main_bank}")
         else:
             print("DEBUG: 인증되지 않은 사용자 또는 사용자 정보 없음")
 
@@ -940,69 +1181,13 @@ def chatbot_recommend_products(request):
                 'error': '메시지가 필요합니다.'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # 현재 DB에 있는 금융상품 정보 조회
+        # 새로운 스마트 추천 엔진 사용
         preferred_product_type = request.data.get('preferred_product_type')
-        products_info = []
-
-        if preferred_product_type == 'deposit':
-            # 예금 상품만 조회
-            deposit_products = DepositProducts.objects.all()[:10]
-            saving_products = []
-
-            for product in deposit_products:
-                options = product.depositoptions_set.all()[:3]
-                product_text = f"""
-                예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-                가입대상: {product.join_member}
-                가입방법: {product.join_way}
-                우대조건: {product.spcl_cnd}
-                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-                """
-                products_info.append(product_text)
-
-        elif preferred_product_type == 'saving':
-            # 적금 상품만 조회
-            deposit_products = []
-            saving_products = SavingProducts.objects.all()[:10]
-
-            for product in saving_products:
-                options = product.savingoptions_set.all()[:3]
-                product_text = f"""
-                적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-                가입대상: {product.join_member}
-                가입방법: {product.join_way}
-                우대조건: {product.spcl_cnd}
-                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-                """
-                products_info.append(product_text)
-
-        else:
-            # 타입이 지정되지 않은 경우 모든 상품 조회
-            deposit_products = DepositProducts.objects.all()[:10]
-            saving_products = SavingProducts.objects.all()[:10]
-
-            for product in deposit_products:
-                options = product.depositoptions_set.all()[:3]
-                product_text = f"""
-                예금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-                가입대상: {product.join_member}
-                가입방법: {product.join_way}
-                우대조건: {product.spcl_cnd}
-                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-                """
-                products_info.append(product_text)
-
-            for product in saving_products:
-                options = product.savingoptions_set.all()[:3]
-                product_text = f"""
-                적금상품: {product.fin_prdt_nm} ({product.kor_co_nm})
-                가입대상: {product.join_member}
-                가입방법: {product.join_way}
-                우대조건: {product.spcl_cnd}
-                금리옵션: {', '.join([f"{opt.save_trm}개월 {opt.intr_rate}~{opt.intr_rate2}%" for opt in options])}
-                """
-                products_info.append(product_text)
-
+        current_user = request.user if hasattr(request, 'user') else None
+        products_info, deposit_products, saving_products, subscribed_products_info = get_smart_product_recommendations(
+            profile_info, user_info, preferred_product_type, current_user
+        )
+        
         products_context = '\n'.join(products_info)
 
         # 사용자 프로필에서 이미 확인된 정보들 확인
@@ -1044,6 +1229,36 @@ def chatbot_recommend_products(request):
         else:
             info_collection_text = "사용자의 모든 기본 정보가 확인되었으므로 바로 맞춤형 상품을 추천합니다."
 
+        # 최종 사용자 정보 병합 (프로필 우선, 없으면 채팅에서 수집된 정보)
+        final_salary = profile_info.get(
+            'salary') or user_info.get('salary', '미확인')
+        final_age = profile_info.get('age') or user_info.get('age', '미확인')
+        final_savings_type = profile_info.get(
+            'savings_type') or user_info.get('saving_type', '미확인')
+        final_investment_type = user_info.get('investment_type', '미확인')
+        final_existing_products = user_info.get('existing_products', '미확인')
+        final_main_bank = profile_info.get('main_bank', '미확인')
+        
+        # 소득 수준 판단을 위한 텍스트 추가
+        income_level = "일반 소득자"
+        if isinstance(final_salary, (int, float)) and final_salary >= 50000000:
+            income_level = "고소득자"
+        elif isinstance(final_salary, str) and ('억' in final_salary or 
+             (final_salary.replace(',', '').replace('만원', '').replace('원', '').isdigit() and 
+              int(final_salary.replace(',', '').replace('만원', '').replace('원', '')) * (10000 if '만원' in final_salary else 1) >= 50000000)):
+            income_level = "고소득자"
+
+        # 가입 상품 정보 텍스트 생성
+        subscribed_info_text = ""
+        if subscribed_products_info:
+            subscribed_info_text = f"""
+            
+        사용자가 이미 가입한 상품들:
+        {chr(10).join(subscribed_products_info)}
+        
+        ⚠️ 이미 가입한 상품이 있다면 반드시 언급하고, 추가로 다른 상품들을 추천해주세요.
+        """
+
         # OpenAI API 호출을 위한 메시지 구성
         system_prompt = f"""
         당신은 Right Now Finance의 전문적인 금융 AI 상담사입니다. 
@@ -1051,22 +1266,33 @@ def chatbot_recommend_products(request):
         역할:
         1. 사용자의 금융 상황과 투자 성향을 파악하여 맞춤형 금융상품을 추천합니다.
         2. {info_collection_text}
+        3. 사용자가 이미 가입한 상품이 있다면 반드시 "이미 가입중인 상품"이라고 명시하고, 추가로 다른 상품들을 추천해주세요.
         
-        추천 기준:
-        - 안정적 성향: 예금 상품 위주, 높은 기본 금리
-        - 중립적 성향: 예금과 적금 균형 추천
-        - 공격적 성향: 적금 상품 위주, 우대조건 활용 가능한 상품
-        - 고소득자: 우대조건이 좋은 상품
-        - 저소득자: 가입 조건이 관대한 상품
+        추천 로직 매트릭스 (엄격히 적용):
+        - 안정적 성향: 예금 상품 위주(70%), 높은 기본 금리 중심 추천
+        - 중립적 성향: 예금+적금 균형(50%), 중간 수익률 상품 추천
+        - 공격적 성향: 적금 상품 위주(80%), 우대조건 활용 가능한 상품 추천
+        - 고소득자({income_level}): 우대조건이 좋은 상품, 특별 혜택 중심 추천  
+        - 저소득자: 가입 조건이 관대한 상품, 낮은 최소금액 상품 추천
+        
+        주거래 은행 우선 추천:
+        - 주거래 은행 정보가 있으면 해당 은행 상품을 최소 1개 이상 우선 추천
+        - 주거래 은행: {final_main_bank}
+        
+        **중요**: 상품 추천 시 반드시 다음 형식을 사용하세요:
+        1. **정확한상품명 (정확한은행명)**:
+        
+        예시: 1. **NH내가Green초록세상예금 (농협은행)**:
         
         답변 스타일:
         - 친근하고 이해하기 쉬운 한국어 사용
-        - 구체적인 상품명과 은행명 제시
-        - 추천 근거를 명확히 설명
+        - 구체적인 상품명과 은행명을 **정확히** 제시
+        - 추천 근거를 명확히 설명 (투자성향, 소득수준, 주거래은행 반영 여부 포함)
         - 3-4개 문단으로 간결하게 답변
         - 이모지 적절히 활용
+        {subscribed_info_text}
         
-        현재 이용 가능한 금융상품:
+        현재 이용 가능한 맞춤 추천 금융상품:
         {products_context}
         """
 
@@ -1083,16 +1309,6 @@ def chatbot_recommend_products(request):
         # 사용자 정보 컨텍스트 구성 (프로필 정보 + 채팅에서 수집된 정보)
         current_user_context = ""
 
-        # 최종 사용자 정보 병합 (프로필 우선, 없으면 채팅에서 수집된 정보)
-        final_salary = profile_info.get(
-            'salary') or user_info.get('salary', '미확인')
-        final_age = profile_info.get('age') or user_info.get('age', '미확인')
-        final_savings_type = profile_info.get(
-            'savings_type') or user_info.get('saving_type', '미확인')
-        final_investment_type = user_info.get('investment_type', '미확인')
-        final_existing_products = user_info.get('existing_products', '미확인')
-        final_main_bank = profile_info.get('main_bank', '미확인')
-
         if any([final_salary != '미확인', final_age != '미확인', final_savings_type != '미확인',
                 final_investment_type != '미확인', final_existing_products != '미확인']):
             current_user_context = f"""
@@ -1102,6 +1318,7 @@ def chatbot_recommend_products(request):
             - 저축성향: {final_savings_type}
             - 나이: {final_age if final_age != '미확인' else '미확인'}
             - 주거래은행: {final_main_bank}
+            - 소득수준: {income_level}
             - 기존 가입상품: {final_existing_products}
             """
 
@@ -1120,13 +1337,50 @@ def chatbot_recommend_products(request):
 
         bot_response = response.choices[0].message.content.strip()
 
+        # AI 응답에서 실제로 언급된 상품들을 추출
+        # 전체 상품 목록 가져오기 (AI가 언급할 수 있는 모든 상품)
+        all_deposit_products = DepositProducts.objects.all()
+        all_saving_products = SavingProducts.objects.all()
+        
+        # AI 응답에서 추천 상품 추출
+        ai_recommended_products = _extract_recommended_products_from_ai_response(
+            bot_response, all_deposit_products, all_saving_products
+        )
+        
+        print(f"DEBUG: AI가 추천한 상품 수: {len(ai_recommended_products)}")
+        
+        # AI가 추천한 상품이 있으면 그것을 사용하고, 없으면 백엔드 로직으로 생성된 상품 사용
+        if ai_recommended_products:
+            recommended_products_data = ai_recommended_products
+            print("DEBUG: AI 추천 상품을 사용합니다.")
+        else:
+            # AI가 추천한 상품이 파싱되지 않은 경우 백엔드 로직 결과 사용
+            recommended_products_data = []
+            for product in deposit_products:
+                recommended_products_data.append({
+                    'type': 'deposit',
+                    'code': product.fin_prdt_cd,
+                    'name': product.fin_prdt_nm,
+                    'bank': product.kor_co_nm
+                })
+            
+            for product in saving_products:
+                recommended_products_data.append({
+                    'type': 'saving',
+                    'code': product.fin_prdt_cd,
+                    'name': product.fin_prdt_nm,
+                    'bank': product.kor_co_nm
+                })
+            print("DEBUG: 백엔드 로직 상품을 사용합니다.")
+
         return Response({
             'response': bot_response,
             'requires_user_info': _analyze_if_needs_user_info(bot_response),
-            'recommended_products': _extract_recommended_products(bot_response, deposit_products, saving_products)
+            'recommended_products': recommended_products_data
         }, status=status.HTTP_200_OK)
 
     except Exception as e:
+        print(f"챗봇 응답 생성 오류: {str(e)}")
         return Response({
             'error': f'챗봇 응답 생성 중 오류가 발생했습니다: {str(e)}'
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -1139,30 +1393,130 @@ def _analyze_if_needs_user_info(response_text):
     return any(keyword in response_text for keyword in need_info_keywords)
 
 
-def _extract_recommended_products(response_text, deposit_products, saving_products):
-    """응답에서 추천된 상품들을 추출"""
+def _extract_recommended_products_from_ai_response(response_text, all_deposit_products, all_saving_products):
+    """AI 응답에서 실제로 언급된 상품들을 추출"""
     recommended = []
-
-    # 예금 상품 매칭
-    for product in deposit_products:
-        if product.fin_prdt_nm in response_text or product.kor_co_nm in response_text:
+    
+    print(f"DEBUG: AI 응답 텍스트 분석 시작")
+    print(f"응답 텍스트 길이: {len(response_text)}")
+    
+    # AI 응답에서 상품명 패턴 추출 (여러 패턴 지원)
+    import re
+    
+    # 패턴 1: **상품명 (은행명)** 형태
+    pattern1 = r'\*\*([^*]+?)\s*\(([^)]+?)\)\*\*'
+    matches1 = re.findall(pattern1, response_text)
+    
+    # 패턴 2: 1. **상품명 (은행명)**: 형태  
+    pattern2 = r'\d+\.\s*\*\*([^*]+?)\s*\(([^)]+?)\)\*\*'
+    matches2 = re.findall(pattern2, response_text)
+    
+    # 패턴 3: - **상품명 (은행명)** 형태
+    pattern3 = r'-\s*\*\*([^*]+?)\s*\(([^)]+?)\)\*\*'
+    matches3 = re.findall(pattern3, response_text)
+    
+    # 모든 매칭 결과 통합
+    all_matches = matches1 + matches2 + matches3
+    
+    print(f"DEBUG: 패턴 매칭 결과:")
+    print(f"패턴1 (기본): {matches1}")
+    print(f"패턴2 (번호): {matches2}")
+    print(f"패턴3 (하이픈): {matches3}")
+    print(f"총 매칭: {all_matches}")
+    
+    # 중복 제거
+    unique_matches = list(set(all_matches))
+    
+    for product_name, bank_name in unique_matches:
+        product_name = product_name.strip()
+        bank_name = bank_name.strip()
+        
+        print(f"DEBUG: 상품 검색 - 이름: '{product_name}', 은행: '{bank_name}'")
+        
+                 # 예금 상품에서 검색
+        found_deposit = None
+        for product in all_deposit_products:
+            # 상품명 매칭 (여러 방식으로 시도)
+            product_name_clean = product_name.replace(' ', '').lower()
+            db_product_name_clean = product.fin_prdt_nm.replace(' ', '').lower()
+            
+            name_match = (
+                product.fin_prdt_nm == product_name or 
+                product_name in product.fin_prdt_nm or 
+                product.fin_prdt_nm in product_name or
+                product_name_clean in db_product_name_clean or
+                db_product_name_clean in product_name_clean or
+                # 특별 케이스: NH적금, NH예금 등의 축약형 매칭
+                ('NH적금' in product_name and 'NH' in product.fin_prdt_nm and '적금' in product.fin_prdt_nm) or
+                ('NH예금' in product_name and 'NH' in product.fin_prdt_nm and '예금' in product.fin_prdt_nm)
+            )
+            
+            if name_match:
+                # 은행명도 매칭 확인
+                bank_match = (
+                    bank_name in product.kor_co_nm or 
+                    product.kor_co_nm in bank_name or
+                    ('농협' in bank_name and '농협' in product.kor_co_nm) or
+                    ('NH' in bank_name and 'NH' in product.kor_co_nm)
+                )
+                
+                if bank_match:
+                    found_deposit = product
+                    print(f"DEBUG: 예금 상품 매칭 성공 - {product.fin_prdt_nm} ({product.kor_co_nm})")
+                    break
+        
+        if found_deposit:
             recommended.append({
                 'type': 'deposit',
-                'code': product.fin_prdt_cd,
-                'name': product.fin_prdt_nm,
-                'bank': product.kor_co_nm
+                'code': found_deposit.fin_prdt_cd,
+                'name': found_deposit.fin_prdt_nm,
+                'bank': found_deposit.kor_co_nm
             })
-
-    # 적금 상품 매칭
-    for product in saving_products:
-        if product.fin_prdt_nm in response_text or product.kor_co_nm in response_text:
+            continue
+        
+                 # 적금 상품에서 검색
+        found_saving = None
+        for product in all_saving_products:
+            # 상품명 매칭 (여러 방식으로 시도)
+            product_name_clean = product_name.replace(' ', '').lower()
+            db_product_name_clean = product.fin_prdt_nm.replace(' ', '').lower()
+            
+            name_match = (
+                product.fin_prdt_nm == product_name or 
+                product_name in product.fin_prdt_nm or 
+                product.fin_prdt_nm in product_name or
+                product_name_clean in db_product_name_clean or
+                db_product_name_clean in product_name_clean or
+                # 특별 케이스: NH적금, NH예금 등의 축약형 매칭
+                ('NH적금' in product_name and 'NH' in product.fin_prdt_nm and '적금' in product.fin_prdt_nm) or
+                ('NH예금' in product_name and 'NH' in product.fin_prdt_nm and '예금' in product.fin_prdt_nm)
+            )
+            
+            if name_match:
+                # 은행명도 매칭 확인
+                bank_match = (
+                    bank_name in product.kor_co_nm or 
+                    product.kor_co_nm in bank_name or
+                    ('농협' in bank_name and '농협' in product.kor_co_nm) or
+                    ('NH' in bank_name and 'NH' in product.kor_co_nm)
+                )
+                
+                if bank_match:
+                    found_saving = product
+                    print(f"DEBUG: 적금 상품 매칭 성공 - {product.fin_prdt_nm} ({product.kor_co_nm})")
+                    break
+        
+        if found_saving:
             recommended.append({
                 'type': 'saving',
-                'code': product.fin_prdt_cd,
-                'name': product.fin_prdt_nm,
-                'bank': product.kor_co_nm
+                'code': found_saving.fin_prdt_cd,
+                'name': found_saving.fin_prdt_nm,
+                'bank': found_saving.kor_co_nm
             })
-
+        else:
+            print(f"DEBUG: 매칭 실패 - '{product_name}' ({bank_name})")
+    
+    print(f"DEBUG: 최종 추출된 추천 상품 수: {len(recommended)}")
     return recommended
 
 
