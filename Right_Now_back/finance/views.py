@@ -1147,10 +1147,26 @@ def chatbot_recommend_products(request):
         # OpenAI API 키 설정
         openai_api_key = getattr(
             settings, 'OPENAI_API_KEY', None) or os.getenv('OPENAI_API_KEY')
+        
+        # API 키가 없는 경우 임시 응답 제공
         if not openai_api_key:
+            print("DEBUG: OpenAI API 키가 설정되지 않음 - 기본 응답 제공")
+            # API 키 없이도 기본적인 추천 기능 제공
+            basic_response = f"""
+안녕하세요! Right Now 금융 상담 챗봇입니다. 🏦
+
+현재 AI 상담 서비스 점검 중이어서 기본 정보를 안내드립니다.
+
+💰 **추천 금융상품**:
+{products_context if products_context else '현재 추천 가능한 상품을 불러오는 중입니다.'}
+
+더 자세한 상담을 원하시면 고객센터(1588-0000)로 연락해주세요.
+"""
             return Response({
-                'error': 'OpenAI API 키가 설정되지 않았습니다.'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                'response': basic_response,
+                'requires_user_info': False,
+                'recommended_products': []
+            }, status=status.HTTP_200_OK)
 
         # 요청 데이터 파싱
         user_message = request.data.get('message', '')
@@ -1183,10 +1199,19 @@ def chatbot_recommend_products(request):
 
         # 새로운 스마트 추천 엔진 사용
         preferred_product_type = request.data.get('preferred_product_type')
-        current_user = request.user if hasattr(request, 'user') else None
-        products_info, deposit_products, saving_products, subscribed_products_info = get_smart_product_recommendations(
-            profile_info, user_info, preferred_product_type, current_user
-        )
+        current_user = request.user if hasattr(request, 'user') and request.user.is_authenticated else None
+        
+        try:
+            products_info, deposit_products, saving_products, subscribed_products_info = get_smart_product_recommendations(
+                profile_info, user_info, preferred_product_type, current_user
+            )
+        except Exception as rec_error:
+            print(f"상품 추천 엔진 오류: {str(rec_error)}")
+            # 추천 엔진 실패 시 기본값 설정
+            products_info = ["현재 시스템 점검 중으로 일반적인 금융상품을 안내해드립니다."]
+            deposit_products = []
+            saving_products = []
+            subscribed_products_info = []
         
         products_context = '\n'.join(products_info)
 
@@ -1327,13 +1352,24 @@ def chatbot_recommend_products(request):
         messages.append({"role": "user", "content": user_message_with_context})
 
         # OpenAI API 호출
-        client = openai.OpenAI(api_key=openai_api_key)
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-            temperature=0.7,
-            max_tokens=800
-        )
+        try:
+            client = openai.OpenAI(api_key=openai_api_key)
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=messages,
+                temperature=0.7,
+                max_tokens=800
+            )
+        except Exception as openai_error:
+            print(f"OpenAI API 호출 오류: {str(openai_error)}")
+            # OpenAI API 실패 시 기본 응답
+            bot_response = f"죄송합니다. 현재 AI 상담 서비스에 일시적인 문제가 발생했습니다. 금융상품에 대한 문의는 고객센터(1588-0000)로 연락해주세요. 추천 상품 정보는 아래를 참고해주세요:\n\n{products_context}"
+            
+            return Response({
+                'response': bot_response,
+                'requires_user_info': False,
+                'recommended_products': []
+            }, status=status.HTTP_200_OK)
 
         bot_response = response.choices[0].message.content.strip()
 
@@ -1380,9 +1416,13 @@ def chatbot_recommend_products(request):
         }, status=status.HTTP_200_OK)
 
     except Exception as e:
+        import traceback
+        error_detail = traceback.format_exc()
         print(f"챗봇 응답 생성 오류: {str(e)}")
+        print(f"오류 상세: {error_detail}")
         return Response({
-            'error': f'챗봇 응답 생성 중 오류가 발생했습니다: {str(e)}'
+            'error': f'챗봇 응답 생성 중 오류가 발생했습니다: {str(e)}',
+            'detail': error_detail if settings.DEBUG else '서버 오류'
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 

@@ -241,9 +241,18 @@ const handleReply = async (commentId, content) => {
 }
 
 // 댓글 수정
-const handleEditComment = async (commentId, content) => {
+const handleEditComment = async (editData) => {
   try {
-    await commentApi.updateComment(commentId, { content })
+    // editData가 객체인 경우 (새로운 형태)
+    if (editData && typeof editData === 'object' && editData.commentId) {
+      await commentApi.updateComment(editData.commentId, { content: editData.content })
+    } 
+    // 이전 형태와의 호환성을 위해 (commentId, content) 형태도 지원
+    else if (arguments.length === 2) {
+      const [commentId, content] = arguments
+      await commentApi.updateComment(commentId, { content })
+    }
+    
     await loadBoard() // 게시글 다시 로드하여 댓글 갱신
   } catch (err) {
     console.error('댓글 수정 실패:', err)
