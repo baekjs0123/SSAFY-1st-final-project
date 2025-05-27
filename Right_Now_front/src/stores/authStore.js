@@ -47,6 +47,25 @@ export const useAuthStore = defineStore('auth', () => {
     }
   })
 
+  // 구글 로그인 사용자인지 확인
+  const isGoogleUser = computed(() => {
+    if (!user.value?.username || !user.value?.email) return false
+    
+    let expectedUsername = ''
+    if (user.value.email.endsWith('@gmail.com')) {
+      expectedUsername = user.value.email.replace('@gmail.com', '')
+    } else {
+      expectedUsername = user.value.email.split('@')[0]
+    }
+    
+    // 소셜 로그인으로 생성된 계정인지 확인
+    return (
+      user.value.username === user.value.email ||  // 이전 방식 (이메일 전체)
+      user.value.username === expectedUsername ||    // 새 방식 (이메일 앞부분)
+      user.value.username.startsWith(expectedUsername)  // 중복 처리된 경우
+    )
+  })
+
   // 토큰 검증 및 사용자 정보 복원
   const validateTokenAndRestoreUser = async () => {
     if (!accessToken.value) return false
@@ -220,7 +239,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.message || '비밀번호 변경 중 오류가 발생했습니다.',
+        message: error.response?.data?.error || error.response?.data?.message || '비밀번호 변경 중 오류가 발생했습니다.',
         errors: error.response?.data || {}
       }
     } finally {
@@ -293,6 +312,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     username,
     displayName,
+    isGoogleUser,
     register,
     login,
     logout,
