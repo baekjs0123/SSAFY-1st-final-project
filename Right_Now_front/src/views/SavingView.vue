@@ -114,8 +114,8 @@
     </div>
 
     <!-- 상품 상세정보 모달 -->
-    <div v-if="selectedProduct" class="modal">
-      <div class="modal-content">
+    <div v-if="selectedProduct" class="modal" @click="closeModal">
+      <div class="modal-content" @click.stop>
         <span class="close" @click="closeModal">&times;</span>
         <h3>{{ selectedProduct.fin_prdt_nm }}</h3>
         <div class="modal-details">
