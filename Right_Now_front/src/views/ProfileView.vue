@@ -161,6 +161,13 @@
           비밀번호 변경
         </router-link>
         
+        <router-link to="/withdrawal" class="withdrawal-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M22 10.5h-6m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.5a8.25 8.25 0 0116.5 0" />
+          </svg>
+          회원탈퇴
+        </router-link>
+        
         <button @click="handleLogout" class="logout-btn">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
@@ -911,6 +918,7 @@ onMounted(async () => {
 }
 
 .password-btn,
+.withdrawal-btn,
 .logout-btn {
   display: flex;
   align-items: center;
@@ -931,18 +939,25 @@ onMounted(async () => {
   color: white;
 }
 
+.withdrawal-btn {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: white;
+}
+
 .logout-btn {
   background: linear-gradient(135deg, #ef4444, #dc2626);
   color: white;
 }
 
 .password-btn:hover,
+.withdrawal-btn:hover,
 .logout-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
 }
 
 .password-btn svg,
+.withdrawal-btn svg,
 .logout-btn svg {
   width: 20px;
   height: 20px;
