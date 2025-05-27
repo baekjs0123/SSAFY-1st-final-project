@@ -128,6 +128,8 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { mapInfo, bankInfo } from '../data/mapData.js'
+import { showSuccess, showError, showWarning, showInfo } from '@/components/NotificationSystem.vue'
+import { showConfirm } from '@/components/ConfirmDialog.vue'
 
 const router = useRouter()
 
@@ -172,13 +174,13 @@ const changeSigungu = () => {
 }
 
 // 현재 위치 가져오기 (WiFi 없는 환경 개선)
-const getCurrentLocation = (retryCount = 0) => {
+const getCurrentLocation = async (retryCount = 0) => {
   // 매개변수 유효성 검사
   if (typeof retryCount !== 'number' || retryCount < 0) {
     retryCount = 0
   }
   if (!navigator.geolocation) {
-    alert('이 브라우저에서는 위치 서비스를 지원하지 않습니다.')
+    showError('이 브라우저에서는 위치 서비스를 지원하지 않습니다.')
     return
   }
 
@@ -221,7 +223,7 @@ const getCurrentLocation = (retryCount = 0) => {
   if (!currentAttempt) {
     console.error('위치 설정 정보가 올바르지 않습니다.')
     loading.value = false
-    alert('위치 서비스를 초기화하는 중 오류가 발생했습니다. 페이지를 새로고침해주세요.')
+    showError('위치 서비스를 초기화하는 중 오류가 발생했습니다. 페이지를 새로고침해주세요.')
     return
   }
   
@@ -321,7 +323,7 @@ const getCurrentLocation = (retryCount = 0) => {
       
       // 정확도에 따른 안내
       if (accuracy > 500) {
-        alert(`위치를 감지했지만 정확도가 매우 낮습니다 (±${Math.round(accuracy)}m).\n\n더 정확한 위치를 위해:\n• 실외로 나가서 다시 시도해보세요\n• 건물 사이나 지하에서는 GPS 신호가 약할 수 있습니다\n• 수동으로 위치를 설정할 수도 있습니다`)
+        showWarning(`위치를 감지했지만 정확도가 매우 낮습니다 (±${Math.round(accuracy)}m).\n\n더 정확한 위치를 위해:\n• 실외로 나가서 다시 시도해보세요\n• 건물 사이나 지하에서는 GPS 신호가 약할 수 있습니다\n• 수동으로 위치를 설정할 수도 있습니다`)
       } else if (accuracy > 200) {
         console.log(`위치 정확도 낮음: ±${Math.round(accuracy)}m (WiFi 없는 환경에서는 정상적입니다)`)
       } else {
@@ -366,11 +368,16 @@ const getCurrentLocation = (retryCount = 0) => {
       
       console.error('모든 위치 서비스 시도 실패')
       
-             // 지도 클릭 위치 설정 옵션 제공
-       const userChoice = confirm(`${errorMessage}\n${suggestion}\n\n지도 클릭으로 위치를 설정하시겠습니까?`)
-       if (userChoice) {
-         showManualLocationInput()
-       }
+      // 지도 클릭 위치 설정 옵션 제공
+      showConfirm(`${errorMessage}\n${suggestion}\n\n지도 클릭으로 위치를 설정하시겠습니까?`)
+        .then((userChoice) => {
+          if (userChoice) {
+            showManualLocationInput()
+          }
+        })
+        .catch((error) => {
+          console.log('사용자가 확인 다이얼로그를 취소했습니다.')
+        })
     },
     currentAttempt?.options || {
       enableHighAccuracy: false,
@@ -452,11 +459,11 @@ let mapClickMode = false
 // 수동 위치 설정 (지도 클릭 모드)
 const showManualLocationInput = () => {
   if (mapClickMode) {
-    // 클릭 모드 해제
-    mapClickMode = false
-    alert('지도 클릭 모드가 해제되었습니다.')
-    
-    // 지도 스타일 원래대로
+      // 클릭 모드 해제
+  mapClickMode = false
+  showInfo('지도 클릭 모드가 해제되었습니다.')
+  
+  // 지도 스타일 원래대로
     if (map) {
       map.getNode().style.cursor = 'default'
     }
@@ -465,7 +472,7 @@ const showManualLocationInput = () => {
   
   // 클릭 모드 활성화
   mapClickMode = true
-  alert('지도 클릭 모드가 활성화되었습니다.\n지도에서 원하는 위치를 클릭하세요.\n다시 버튼을 누르면 해제됩니다.')
+  showInfo('지도 클릭 모드가 활성화되었습니다.\n지도에서 원하는 위치를 클릭하세요.\n다시 버튼을 누르면 해제됩니다.')
   
   // 지도 커서 변경
   if (map) {
@@ -563,14 +570,14 @@ const setLocationByClick = (lat, lng) => {
     map.getNode().style.cursor = 'default'
   }
   
-  alert(`위치가 설정되었습니다!\n\n이제 주변 은행을 검색할 수 있습니다.`)
+  showSuccess(`위치가 설정되었습니다!\n\n이제 주변 은행을 검색할 수 있습니다.`)
 }
 
 // 은행 검색
 const searchBanks = async () => {
   // 은행 선택 필수 체크
   if (!selectedBank.value) {
-    alert('은행을 선택해주세요.\n정확한 검색을 위해 은행 선택이 필요합니다.')
+    showWarning('은행을 선택해주세요.\n정확한 검색을 위해 은행 선택이 필요합니다.')
     return
   }
 
@@ -715,23 +722,23 @@ const searchBanks = async () => {
         if (markers.length > 0) {
           map.setBounds(bounds)
         } else {
-          alert('해당 지역에서 검색 결과를 찾을 수 없습니다.')
+          showWarning('해당 지역에서 검색 결과를 찾을 수 없습니다.')
         }
       } else {
-        alert('검색 결과가 없습니다.')
+        showWarning('검색 결과가 없습니다.')
       }
     })
   } catch (error) {
     loading.value = false
     console.error('은행 검색 중 오류 발생:', error)
-    alert('은행 검색 중 오류가 발생했습니다. 다시 시도해주세요.')
+    showError('은행 검색 중 오류가 발생했습니다. 다시 시도해주세요.')
   }
 }
 
 // 경로 찾기 함수
 const findRoute = (destLat, destLng, placeName) => {
   if (!currentPosition) {
-    alert('먼저 현재 위치를 설정해주세요.')
+    showWarning('먼저 현재 위치를 설정해주세요.')
     getCurrentLocation()
     return
   }
@@ -1164,7 +1171,7 @@ const setupGlobalFunctions = () => {
   // 새로운 통합 카카오맵 경로 함수
   window.openKakaoMapRoute = (lat, lng, placeName) => {
     if (!currentPosition) {
-      alert('현재 위치를 먼저 설정해주세요.')
+      showWarning('현재 위치를 먼저 설정해주세요.')
       getCurrentLocation()
       return
     }
@@ -1189,14 +1196,14 @@ onMounted(async () => {
   
   if (!KAKAO_MAP_API_KEY) {
     console.error('카카오맵 API 키가 설정되지 않았습니다!')
-    alert('카카오맵 API 키가 설정되지 않았습니다. .env 파일을 확인해주세요.')
+    showError('카카오맵 API 키가 설정되지 않았습니다. .env 파일을 확인해주세요.')
     return
   }
   
   // 네트워크 연결 확인
   if (!navigator.onLine) {
     console.error('네트워크가 연결되지 않았습니다.')
-    alert('네트워크 연결을 확인해주세요.')
+    showError('네트워크 연결을 확인해주세요.')
     return
   }
   
@@ -1227,7 +1234,7 @@ onMounted(async () => {
     console.log('해결 방법:')
     suggestions.forEach(suggestion => console.log(suggestion))
     
-    alert(`${errorMessage}\n\n${suggestions.join('\n')}\n\n개발자 도구 콘솔에서 자세한 오류를 확인할 수 있습니다.`)
+    showError(`${errorMessage}\n\n${suggestions.join('\n')}\n\n개발자 도구 콘솔에서 자세한 오류를 확인할 수 있습니다.`)
   }
 })
 

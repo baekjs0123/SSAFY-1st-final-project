@@ -61,7 +61,7 @@
           <textarea 
             id="content"
             v-model="formData.content" 
-            placeholder="한글 입력시 총 글자수가 1개 덜 합산되는데, 입력 완료 후에 아무데나 클릭 해보십시오"
+            placeholder="내용을 입력하세요 (최소 2글자)"
             required 
             rows="12"
             class="form-textarea"
@@ -105,6 +105,7 @@
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { boardApi } from '@/data/boardApi'
+import { showSuccess } from '@/components/NotificationSystem.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -244,10 +245,10 @@ const submitForm = async () => {
     let response
     if (isEdit.value) {
       response = await boardApi.updateBoard(route.params.id, data)
-      alert('게시글이 수정되었습니다.')
+      showSuccess('게시글이 수정되었습니다.')
     } else {
       response = await boardApi.createBoard(data)
-      alert('게시글이 작성되었습니다.')
+      showSuccess('게시글이 작성되었습니다.')
     }
     
     // 상세 페이지로 이동

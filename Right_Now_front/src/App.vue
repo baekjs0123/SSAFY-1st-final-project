@@ -1,7 +1,19 @@
 <script setup>
 import { RouterView } from 'vue-router'
+import { onMounted, ref } from 'vue'
 import NavBar from './components/NavBar.vue'
 import GlobalChatbot from './components/GlobalChatbot.vue'
+import NotificationSystem from './components/NotificationSystem.vue'
+import ConfirmDialog, { setConfirmDialogInstance } from './components/ConfirmDialog.vue'
+
+const confirmDialog = ref(null)
+
+onMounted(() => {
+  // ConfirmDialog 인스턴스를 전역에서 사용할 수 있도록 설정
+  if (confirmDialog.value) {
+    setConfirmDialogInstance(confirmDialog.value)
+  }
+})
 </script>
 
 <template>
@@ -12,6 +24,10 @@ import GlobalChatbot from './components/GlobalChatbot.vue'
     </main>
     <!-- 글로벌 챗봇 컴포넌트 -->
     <GlobalChatbot />
+    
+    <!-- 알림 시스템 -->
+    <NotificationSystem />
+    <ConfirmDialog ref="confirmDialog" />
   </div>
 </template>
 

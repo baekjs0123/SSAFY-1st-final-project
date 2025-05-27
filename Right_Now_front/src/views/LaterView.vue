@@ -105,11 +105,9 @@ const goToVideoDetail = (video) => {
 }
 
 const deleteSavedVideo = async (savedVideoId) => {
-  if (confirm('이 동영상을 삭제하시겠습니까?')) {
-    const success = await youtubeStore.deleteSavedVideo(savedVideoId)
-    if (success) {
-      await loadSavedVideos()
-    }
+  const success = await youtubeStore.deleteSavedVideo(savedVideoId)
+  if (success) {
+    await loadSavedVideos()
   }
 }
 

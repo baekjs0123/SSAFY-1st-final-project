@@ -188,6 +188,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { showError } from '@/utils/notifications'
 import { boardApi } from '@/data/boardApi'
 
 const router = useRouter()
@@ -260,7 +261,7 @@ const handleLike = async (board, likeType) => {
     
   } catch (err) {
     console.error('좋아요/싫어요 처리 실패:', err)
-    alert('좋아요/싫어요 처리 중 오류가 발생했습니다.')
+    showError('좋아요/싫어요 처리 중 오류가 발생했습니다.')
   } finally {
     likeLoading.value = false
   }

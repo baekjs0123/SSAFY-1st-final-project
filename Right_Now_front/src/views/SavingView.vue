@@ -52,7 +52,7 @@
               <input 
                 type="text" 
                 v-model="financeStore.savingSearchKeyword" 
-                @input="filterProducts" 
+                @keydown.enter="filterProducts"
                 placeholder="상품명 검색"
                 id="search"
               >
@@ -216,6 +216,7 @@
 <script>
 import { useFinanceStore } from '@/stores/financeStore';
 import { useAuthStore } from '@/stores/authStore';
+import { showSuccess, showError } from '@/utils/notifications';
 import axios from 'axios';
 
 export default {
@@ -347,20 +348,50 @@ export default {
     },
     
     async checkSubscriptionStatus() {
-      if (!this.selectedProduct) return;
+      if (!this.selectedProduct) {
+        console.warn('가입 상태 확인: 선택된 상품이 없습니다.');
+        return;
+      }
+      
+      const url = `http://localhost:8000/finance/check-subscription/saving/${this.selectedProduct.fin_prdt_cd}/`;
+      console.log('가입 상태 확인 요청:', {
+        url: url,
+        product: this.selectedProduct.fin_prdt_nm,
+        code: this.selectedProduct.fin_prdt_cd
+      });
       
       try {
-        const response = await axios.get(
-          `http://localhost:8000/finance/check-subscription/saving/${this.selectedProduct.fin_prdt_cd}/`,
-          {
-            headers: {
-              'Authorization': `Bearer ${this.authStore.accessToken}`
-            }
+        const response = await axios.get(url, {
+          headers: {
+            'Authorization': `Bearer ${this.authStore.accessToken}`
           }
-        );
+        });
+        
+        const previousStatus = this.isSubscribed;
         this.isSubscribed = response.data.is_subscribed;
+        
+        console.log('가입 상태 확인 완료:', {
+          product: this.selectedProduct.fin_prdt_nm,
+          previousStatus: previousStatus,
+          currentStatus: this.isSubscribed,
+          response: response.data
+        });
+        
+        // 상태 변경이 있었다면 알림
+        if (previousStatus !== this.isSubscribed) {
+          console.log(`🔄 가입 상태 변경됨: ${previousStatus} → ${this.isSubscribed}`);
+        }
+        
       } catch (error) {
-        console.error('가입 상태 확인 중 오류:', error);
+        console.error('가입 상태 확인 중 오류:', {
+          status: error.response?.status,
+          data: error.response?.data,
+          message: error.message
+        });
+        
+        // 오류 시 가입되지 않은 상태로 설정
+        this.isSubscribed = false;
+        console.log('오류로 인해 가입 상태를 false로 설정');
       }
     },
     
@@ -384,43 +415,248 @@ export default {
           }
         );
         
-        alert(response.data.message);
+        showSuccess(response.data.message);
         this.isSubscribed = true;
         this.selectedTerm = null;
       } catch (error) {
-        alert(error.response?.data?.error || '가입 중 오류가 발생했습니다.');
+        showError(error.response?.data?.error || '가입 중 오류가 발생했습니다.');
       } finally {
         this.subscribing = false;
       }
     },
     
     async unsubscribeProduct() {
-      if (!this.selectedProduct) return;
+      if (!this.selectedProduct) {
+        console.error('선택된 상품이 없습니다.');
+        return;
+      }
       
-      if (!confirm('정말로 가입을 취소하시겠습니까?')) return;
+      console.log('🔸 1단계: 가입 취소 버튼 클릭됨');
+      console.log('가입 취소 함수 시작:', {
+        product: this.selectedProduct.fin_prdt_nm,
+        code: this.selectedProduct.fin_prdt_cd,
+        currentSubscriptionStatus: this.isSubscribed,
+        isAuthenticated: this.authStore.isAuthenticated,
+        hasToken: !!this.authStore.accessToken,
+        tokenPreview: this.authStore.accessToken?.substring(0, 20) + '...'
+      });
       
-      this.unsubscribing = true;
+      console.log('🔸 2단계: 바로 가입 취소 로직 시작...');
+      
       try {
-        const response = await axios.delete(
-          'http://localhost:8000/finance/unsubscribe/',
-          {
-            data: {
-              product_type: 'saving',
-              product_code: this.selectedProduct.fin_prdt_cd
-            },
-            headers: {
-              'Authorization': `Bearer ${this.authStore.accessToken}`,
-              'Content-Type': 'application/json'
-            }
+          this.unsubscribing = true;
+          
+          const requestData = {
+            product_type: 'saving',
+            product_code: this.selectedProduct.fin_prdt_cd
+          };
+          
+          console.log('가입 취소 API 요청 시작:', requestData);
+          
+          // 네트워크 상태 확인
+          if (!navigator.onLine) {
+            throw new Error('네트워크 연결을 확인해주세요.');
           }
-        );
-        
-        alert(response.data.message);
-        this.isSubscribed = false;
+          
+          // 토큰 유효성 재확인
+          if (!this.authStore.accessToken) {
+            throw new Error('인증 토큰이 없습니다. 다시 로그인해주세요.');
+          }
+          
+          // axios interceptor 추가 (디버깅용)
+          const requestInterceptor = axios.interceptors.request.use(
+            (config) => {
+              console.log('🔍 요청 발송:', {
+                url: config.url,
+                method: config.method?.toUpperCase(),
+                data: config.data,
+                headers: {
+                  'Authorization': config.headers?.Authorization?.substring(0, 30) + '...',
+                  'Content-Type': config.headers?.['Content-Type']
+                }
+              });
+              return config;
+            },
+            (error) => {
+              console.error('🚫 요청 오류:', error);
+              return Promise.reject(error);
+            }
+          );
+          
+          const responseInterceptor = axios.interceptors.response.use(
+            (response) => {
+              console.log('📥 응답 수신:', {
+                status: response.status,
+                statusText: response.statusText,
+                data: response.data,
+                url: response.config?.url
+              });
+              return response;
+            },
+            (error) => {
+              console.error('📥 응답 오류:', {
+                status: error.response?.status,
+                statusText: error.response?.statusText,
+                data: error.response?.data,
+                url: error.config?.url,
+                message: error.message
+              });
+              return Promise.reject(error);
+            }
+          );
+          
+          try {
+            // 먼저 DELETE 방식으로 시도
+            let response;
+            
+            console.log('전체 axios 요청 정보:', {
+              url: 'http://localhost:8000/finance/unsubscribe/',
+              method: 'DELETE',
+              data: requestData,
+              token: this.authStore.accessToken?.substring(0, 20) + '...',
+              timestamp: new Date().toISOString()
+            });
+            
+            try {
+              response = await axios.delete(
+                'http://localhost:8000/finance/unsubscribe/',
+                {
+                  data: requestData,
+                  headers: {
+                    'Authorization': `Bearer ${this.authStore.accessToken}`,
+                    'Content-Type': 'application/json'
+                  }
+                }
+              );
+              console.log('✅ DELETE 방식 성공:', {
+                status: response.status,
+                statusText: response.statusText,
+                data: response.data,
+                headers: response.headers
+              });
+            } catch (deleteError) {
+              console.error('❌ DELETE 방식 실패:', {
+                status: deleteError.response?.status,
+                statusText: deleteError.response?.statusText,
+                data: deleteError.response?.data,
+                message: deleteError.message,
+                config: {
+                  url: deleteError.config?.url,
+                  method: deleteError.config?.method,
+                  data: deleteError.config?.data
+                }
+              });
+              console.log('다른 방식들로 재시도 시작...');
+              
+              // 다양한 API 엔드포인트와 방식을 시도
+              const alternativeApis = [
+                // POST 방식으로 unsubscribe
+                () => axios.post(
+                  'http://localhost:8000/finance/unsubscribe/',
+                  requestData,
+                  {
+                    headers: {
+                      'Authorization': `Bearer ${this.authStore.accessToken}`,
+                      'Content-Type': 'application/json'
+                    }
+                  }
+                ),
+                // RESTful 방식으로 subscription 삭제
+                () => axios.delete(
+                  `http://localhost:8000/finance/subscription/saving/${this.selectedProduct.fin_prdt_cd}/`,
+                  {
+                    headers: {
+                      'Authorization': `Bearer ${this.authStore.accessToken}`
+                    }
+                  }
+                ),
+                // subscription 엔드포인트로 POST
+                () => axios.post(
+                  'http://localhost:8000/finance/subscription/cancel/',
+                  requestData,
+                  {
+                    headers: {
+                      'Authorization': `Bearer ${this.authStore.accessToken}`,
+                      'Content-Type': 'application/json'
+                    }
+                  }
+                )
+              ];
+              
+              let lastError;
+              for (let i = 0; i < alternativeApis.length; i++) {
+                try {
+                  console.log(`대안 API ${i + 1} 시도 중...`);
+                  response = await alternativeApis[i]();
+                  console.log(`대안 API ${i + 1} 성공:`, response.data);
+                  break;
+                } catch (apiError) {
+                  console.log(`대안 API ${i + 1} 실패:`, apiError.response?.status);
+                  lastError = apiError;
+                  if (i === alternativeApis.length - 1) {
+                    throw lastError;
+                  }
+                }
+              }
+            }
+            
+            console.log('가입 취소 API 응답 성공:', {
+              status: response.status,
+              data: response.data
+            });
+            
+            console.log('🔸 3단계: API 호출 성공!');
+            
+            // 성공 메시지 표시
+            showSuccess(response.data.message || '가입이 취소되었습니다.');
+            
+            // UI 즉시 업데이트
+            const prevStatus = this.isSubscribed;
+            this.isSubscribed = false;
+            console.log(`🔸 4단계: UI 상태 업데이트 (${prevStatus} → ${this.isSubscribed})`);
+            
+            // 잠시 후 서버에서 최신 상태 재확인
+            setTimeout(async () => {
+              console.log('🔸 5단계: 서버 상태 재확인 시작...');
+              await this.checkSubscriptionStatus();
+              console.log(`🔸 6단계: 서버 상태 재확인 완료, 최종 상태: ${this.isSubscribed}`);
+              
+              if (this.isSubscribed === false) {
+                console.log('✅ 가입 취소 완료! 모든 단계 성공적으로 완료됨');
+              } else {
+                console.warn('⚠️ 서버 상태가 예상과 다름. 가입 취소가 완전히 처리되지 않았을 수 있음');
+              }
+            }, 500);
+            
+          } catch (error) {
+            console.error('가입 취소 API 오류:', {
+              status: error.response?.status,
+              data: error.response?.data,
+              message: error.message
+            });
+            
+            // 상세한 에러 메시지 처리
+            let errorMessage = '가입 취소 중 오류가 발생했습니다.';
+            if (error.response?.data?.error) {
+              errorMessage = error.response.data.error;
+            } else if (error.response?.data?.detail) {
+              errorMessage = error.response.data.detail;
+            } else if (error.response?.data?.message) {
+              errorMessage = error.response.data.message;
+            }
+            
+            showError(errorMessage);
+          } finally {
+            // interceptor 정리
+            axios.interceptors.request.eject(requestInterceptor);
+            axios.interceptors.response.eject(responseInterceptor);
+            
+            this.unsubscribing = false;
+            console.log('가입 취소 처리 완료');
+          }
       } catch (error) {
-        alert(error.response?.data?.error || '가입 취소 중 오류가 발생했습니다.');
-      } finally {
-        this.unsubscribing = false;
+        console.error('가입 취소 처리 중 오류:', error);
+        showError('가입 취소 처리 중 오류가 발생했습니다.');
       }
     }
   }

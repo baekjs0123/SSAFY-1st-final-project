@@ -186,6 +186,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
+import { showConfirm } from '@/components/ConfirmDialog.vue';
 
 export default {
   name: 'NavBar',
@@ -209,10 +210,8 @@ export default {
     };
 
     const handleLogout = async () => {
-      if (confirm('로그아웃 하시겠습니까?')) {
-        await authStore.logout();
-        router.push('/');
-      }
+      await authStore.logout();
+      router.push('/');
     };
     
     const checkScroll = () => {

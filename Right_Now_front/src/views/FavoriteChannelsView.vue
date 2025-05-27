@@ -139,11 +139,9 @@ const goToChannel = (subscription) => {
 }
 
 const removeChannel = async (subscriptionId) => {
-  if (confirm('이 채널 구독을 취소하시겠습니까?')) {
-    const success = await youtubeStore.unsubscribeChannel(subscriptionId)
-    if (success) {
-      await loadSavedChannels()
-    }
+  const success = await youtubeStore.unsubscribeChannel(subscriptionId)
+  if (success) {
+    await loadSavedChannels()
   }
 }
 
