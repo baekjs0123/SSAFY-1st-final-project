@@ -128,14 +128,37 @@
       </button>
       
       <div class="page-numbers">
+        <!-- 첫 번째 페이지 -->
         <button 
-          v-for="page in Array.from({length: pagination.total_pages}, (_, i) => i + 1)"
+          @click="goToPage(1)"
+          :class="['page-btn', { active: 1 === pagination.current_page }]"
+        >
+          1
+        </button>
+        
+        <!-- 첫 번째 페이지와 중간 페이지 사이에 ... 표시 -->
+        <span v-if="shouldShowLeftEllipsis()" class="page-ellipsis">...</span>
+        
+        <!-- 중간 페이지들 -->
+        <button 
+          v-for="page in getVisiblePages()"
           :key="page"
           @click="goToPage(page)"
           :class="['page-btn', { active: page === pagination.current_page }]"
-          v-show="Math.abs(page - pagination.current_page) <= 2 || page === 1 || page === pagination.total_pages"
         >
           {{ page }}
+        </button>
+        
+        <!-- 중간 페이지와 마지막 페이지 사이에 ... 표시 -->
+        <span v-if="shouldShowRightEllipsis()" class="page-ellipsis">...</span>
+        
+        <!-- 마지막 페이지 -->
+        <button 
+          v-if="pagination.total_pages > 1"
+          @click="goToPage(pagination.total_pages)"
+          :class="['page-btn', { active: pagination.total_pages === pagination.current_page }]"
+        >
+          {{ pagination.total_pages }}
         </button>
       </div>
       
@@ -248,6 +271,72 @@ const goToPage = (page) => {
   if (page >= 1 && page <= pagination.value.total_pages) {
     loadBoards(page)
   }
+}
+
+// 표시할 페이지 번호들 계산
+const getVisiblePages = () => {
+  const current = pagination.value.current_page
+  const total = pagination.value.total_pages
+  const pages = []
+  
+  // 총 페이지가 5개 이하면 모든 페이지 표시 (1과 마지막 제외)
+  if (total <= 5) {
+    for (let i = 2; i < total; i++) {
+      pages.push(i)
+    }
+    return pages
+  }
+  
+  // 현재 페이지가 1, 2인 경우
+  if (current <= 2) {
+    for (let i = 2; i <= 3; i++) {
+      if (i < total) pages.push(i)
+    }
+  }
+  // 현재 페이지가 3인 경우 (2, 3, 4 표시)
+  else if (current === 3) {
+    for (let i = 2; i <= 4; i++) {
+      if (i < total) pages.push(i)
+    }
+  }
+  // 현재 페이지가 마지막 3개 안에 있는 경우
+  else if (current >= total - 2) {
+    for (let i = total - 2; i < total; i++) {
+      if (i > 1) pages.push(i)
+    }
+  }
+  // 그 외의 경우 (중간 페이지) - 현재 페이지와 양옆 페이지 표시
+  else {
+    for (let i = current - 1; i <= current + 1; i++) {
+      if (i > 1 && i < total) pages.push(i)
+    }
+  }
+  
+  return pages
+}
+
+// 왼쪽 ... 표시 여부 판단
+const shouldShowLeftEllipsis = () => {
+  const current = pagination.value.current_page
+  const total = pagination.value.total_pages
+  
+  // 총 페이지가 5개 이하면 ... 표시 안함
+  if (total <= 5) return false
+  
+  // 현재 페이지가 5 이상이면 ... 표시
+  return current > 4
+}
+
+// 오른쪽 ... 표시 여부 판단
+const shouldShowRightEllipsis = () => {
+  const current = pagination.value.current_page
+  const total = pagination.value.total_pages
+  
+  // 총 페이지가 5개 이하면 ... 표시 안함
+  if (total <= 5) return false
+  
+  // 현재 페이지가 마지막에서 3번째 이하면 ... 표시
+  return current < total - 2
 }
 
 // 검색 시 첫 페이지로 이동
@@ -1009,6 +1098,17 @@ onMounted(() => {
   background: #3498db;
   color: white;
   border-color: #3498db;
+}
+
+.page-ellipsis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: #7f8c8d;
+  font-weight: 500;
+  user-select: none;
 }
 
 .page-info {
