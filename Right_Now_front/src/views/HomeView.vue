@@ -173,14 +173,11 @@ import { useYoutubeStore } from '@/stores/youtubeStore';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios'
-import coinsGif from '@/assets/coins.gif'
 import { Swiper, SwiperSlide } from 'swiper/vue';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
 import 'swiper/css/navigation';
-import carousel4 from '@/assets/carousel-4.jpg';
-import carousel6 from '@/assets/carousel-6.jpg';
 
 export default {
   name: 'HomeView',
@@ -215,12 +212,6 @@ export default {
     const selectedKeyword = ref('')
     const isVideoLoading = ref(false)
     const videoResults = ref([])
-
-    // 이미지 URL 상태 관리
-    const carouselImages = {
-      carousel4,
-      carousel6
-    };
 
     const loadKeywords = async () => {
       isKeywordLoading.value = true
@@ -470,7 +461,6 @@ export default {
       SwiperAutoplay: Autoplay,
       SwiperPagination: Pagination,
       SwiperNavigation: Navigation,
-      carouselImages,
       handleMainHeroClick,
     };
   }
